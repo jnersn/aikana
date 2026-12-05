@@ -1,6 +1,6 @@
 # Releasing
 
-How a version of Aikana gets out. The plan, and what is still to come (signed disk image, automatic updates), is in issue #32. This file grows with it.
+How a version of Aikana gets out. Releases are built by hand on one Mac with `scripts/release.sh`, which makes a signed, notarized disk image and adds the version to the update feed (`appcast.xml`) that Sparkle reads. There is no CI.
 
 ## Versions
 
@@ -61,7 +61,13 @@ The feed URL (`SUFeedURL` in `Aikana/Info.plist`) is built into every copy ever 
   ```
 
   `xcrun notarytool history --keychain-profile aikana-notary` checks it. Another profile name can be given with `AIKANA_NOTARY_PROFILE`.
-- The **update signing key** (Sparkle EdDSA), in the login Keychain under the account `aikana` (or `AIKANA_SPARKLE_ACCOUNT`). Sparkle's tools come with the package; after a build they are in `build/SourcePackages/artifacts/sparkle/Sparkle/bin/`:
+- The **update signing key** (Sparkle EdDSA), in the login Keychain under the account `aikana` (or `AIKANA_SPARKLE_ACCOUNT`). Sparkle's tools come with the package. They are in `build/SourcePackages/artifacts/sparkle/Sparkle/bin/` once `release.sh` has run, or after resolving the packages into that folder yourself (an ordinary `xcodebuild build` puts them in DerivedData instead):
+
+  ```sh
+  xcodebuild -resolvePackageDependencies -project Aikana.xcodeproj -scheme Aikana -clonedSourcePackagesDirPath build/SourcePackages
+  ```
+
+  Then:
 
   ```sh
   generate_keys --account aikana          # makes the key once, prints the public half
@@ -76,8 +82,6 @@ None of these is ever committed; `.gitignore` refuses the usual file names (`*.p
 
 | Secret | Used for | Kept in | Backup | If it leaks or is lost |
 |---|---|---|---|---|
-| Developer ID Application certificate and its private key | Signing the app and the disk image | Login Keychain (exported `.p12` only for CI) | Exported `.p12` in offline storage | Revoke it in the developer account and create a new one. |
+| Developer ID Application certificate and its private key | Signing the app and the disk image | Login Keychain | Exported `.p12` in offline storage | Revoke it in the developer account and create a new one. |
 | App Store Connect API key (`.p8`), key ID, issuer ID | Notarization | `notarytool` Keychain profile `aikana-notary` | The `.p8` in offline storage (it can be downloaded only once) | Revoke the key in App Store Connect and make a new one. |
 | Updater signing key (Sparkle EdDSA private key) | Signing each update so installed copies accept it | Login Keychain | Exported with `generate_keys -x` to offline storage | Whoever has it can send an update every installed copy accepts. Without it installed copies cannot be sure an update is ours, and may stop accepting them. Keep the backup. |
-
-In CI they live in GitHub encrypted secrets, in a protected `release` environment that only tag builds can use.
