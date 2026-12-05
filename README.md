@@ -47,6 +47,43 @@ The footer says whether notifications are on, with a button to turn them on, or 
 
 The app uses the same config and history files as `aikana status`, and honours `AIKANA_CONFIG` and `AIKANA_HISTORY`.
 
+## Status for other programs
+
+`aikana status --json` looks at every job like `aikana status` and prints the result as one JSON document, for another program to show. It saves nothing: the history is read and left as it is, so asking as often as needed never overwrites what the app saves, and nothing the app has yet to announce is used up. Ask at most once a minute; each look runs the same commands and checks as the app's.
+
+The exit code is 0 whenever a document was printed, also when the config or the history cannot be used: that is reported inside it, as `problem`. Wrong arguments exit 64 with no document, and a document that cannot be written exits 70.
+
+The format has a version, `schema`. Removing or renaming a field, or changing what a value means, raises it; new fields may be added without. Every field below is always present. A value that is not known is `null`, never left out and never zero. Times are ISO 8601 in UTC.
+
+| Field | |
+|---|---|
+| `schema` | `1` |
+| `aikana_version` | the version that wrote it |
+| `generated_at` | when the look was made |
+| `config_path`, `history_path` | the files used |
+| `overall` | `fine`, `needs_attention` or `failure`, as the menu bar icon shows it. A config or history that cannot be used is `needs_attention`. |
+| `problem` | `null`, or why no job could be looked at: `kind` (`config` or `history`), `path`, `messages` (one line each, for a person). `jobs` is then empty. |
+| `hosts[]` | `id`, `connection` (`local` or `ssh`), `may_be_offline` |
+| `jobs[]` | one per job in the config, as below |
+
+| Job field | |
+|---|---|
+| `id`, `name`, `host` | as in the config; `host` is a host `id` |
+| `source` | `null` for a job known only through its checks, else `scheduler` (`launchd`, `systemd` or `cron`), `name` (the label, unit, or the text that finds the crontab line) and `scope` (`system` or `user` for systemd, else `null`) |
+| `state` | `ok`, `running`, `waiting`, `failed`, `missed`, `stale`, `unknown` or `host_offline` (see "How a job is judged") |
+| `judged` | `false` for a job Aikana cannot read yet, such as a systemd or cron job: it is listed, not judged |
+| `needs_attention` | whether the job wants a look without having failed, as the icon counts it |
+| `reason` | why, in a sentence that completes "The job is <state>: …" |
+| `since` | when the job settled on this state; `null` for `running`, `waiting` and `unknown`, which are not recorded |
+| `last_run` | the latest run is known to have happened no earlier than this |
+| `expected_run` | the scheduled time the verdict is about: for a `missed` or `waiting` job, the run that is due |
+| `next_run` | the next scheduled time |
+| `repeat_seconds` | for a job that repeats on an interval and has no scheduled times |
+| `schedule` | the timetable in plain words, or why there is none |
+| `status` | what the scheduler said, in one line |
+| `checks[]` | `label`, `kind`, `target`, `result` (`passed`, `failed`, `could_not_run` or `skipped`), `message` (`null` when passed), `proves_run_at` |
+| `log_paths` | the files the job writes to and its checks read |
+
 ## Other machines
 
 A host in the config names an alias from your own `~/.ssh/config`. Aikana runs the system `ssh` with that alias and stores no addresses, keys or passwords; whatever your SSH config and agent do for `ssh <alias>` in a terminal, they do here.
@@ -170,7 +207,7 @@ A job can exit with code 0 and still have produced nothing. Checks say what a su
 - **Linux:** checks work on a Linux host, but when it last started or woke is not read yet, and neither are systemd and cron. A Linux machine that may be offline is therefore taken to have been off for as long as it could not be reached.
 - **A machine that may be offline, between two looks:** when Aikana itself was not looking, the machine is taken to have gone away right after the last look that found it.
 - **A file or argument with a line break in it** cannot be used on another machine.
-- **The app and `aikana status` at the same moment.** Both read the history, look, and write it back. If the two overlap, what the one that finishes first saw is overwritten. It is seen again at the next look.
+- **The app and `aikana status` at the same moment.** Both read the history, look, and write it back. If the two overlap, what the one that finishes first saw is overwritten. It is seen again at the next look. `aikana status --json` saves nothing, so it never does this.
 
 - **Switched off at the scheduled time.** launchd does not make up for a time that passed while the Mac was off. Aikana reports that as missed once the grace after starting is over. It is true, even though nothing is wrong with the job.
 - **Looking only now and then.** The run count has no timestamps. When Aikana has not looked for a while, it compares how many runs started with how many were scheduled. A run started by hand in that gap can then stand in for a scheduled one that did not happen, and a reload after an unseen run can hide it. With the app looking every minute this does not arise.

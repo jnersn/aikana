@@ -5,6 +5,9 @@ let usage = """
     Usage:
       aikana validate [--config <path>]   Check the config file and report every problem in it
       aikana status [--config <path>]     Judge each job now, show the verdict and remember it
+      aikana status --json [--config <path>]
+                                          The same as a JSON document for other programs, without
+                                          saving anything (see "Status for other programs" in the README)
       aikana --version
       aikana --help
 
@@ -20,6 +23,7 @@ enum ExitCode: Int32 {
     case invalidConfig = 1
     case usage = 64
     case unreadableConfig = 66
+    case software = 70
     case unusableHistory = 74
 }
 
@@ -72,17 +76,11 @@ func validate(_ arguments: [String]) throws(Stop) {
 }
 
 func status(_ arguments: [String]) throws(Stop) {
+    if arguments.contains("--json") {
+        return try statusJSON(arguments.filter { $0 != "--json" })
+    }
     let (url, _) = try loadConfig("status", arguments)
-    let home = FileManager.default.homeDirectoryForCurrentUser
-    let session = WatchSession(
-        configURL: url,
-        historyFile: HistoryFile(environment: ProcessInfo.processInfo.environment, homeDirectory: home),
-        watch: JobWatch(
-            homeDirectory: home,
-            userID: getuid(),
-            controlDirectory: home.appending(path: JobWatch.defaultControlDirectory)
-        )
-    )
+    let session = watchSession(configURL: url)
     switch session.round(now: Date(), calendar: .current) {
     case let .configProblem(error):
         // The file was usable a moment ago; it was changed in between.
@@ -99,6 +97,50 @@ func status(_ arguments: [String]) throws(Stop) {
         if let saveProblem {
             throw historyProblem(saveProblem)
         }
+    }
+}
+
+func watchSession(configURL: URL) -> WatchSession {
+    let home = FileManager.default.homeDirectoryForCurrentUser
+    return WatchSession(
+        configURL: configURL,
+        historyFile: HistoryFile(environment: ProcessInfo.processInfo.environment, homeDirectory: home),
+        watch: JobWatch(
+            homeDirectory: home,
+            userID: getuid(),
+            controlDirectory: home.appending(path: JobWatch.defaultControlDirectory)
+        )
+    )
+}
+
+/// `status --json`: one look, printed as a ``StatusDocument``, with nothing saved. A config or history that cannot
+/// be used is reported inside the document and still exits 0, so the reader can show why; only wrong arguments or
+/// a document that cannot be written end with an error.
+func statusJSON(_ arguments: [String]) throws(Stop) {
+    var explicitPath: String?
+    switch arguments.count {
+    case 0:
+        break
+    case 2 where arguments[0] == "--config":
+        explicitPath = arguments[1]
+    default:
+        throw usageError("status --json takes only --config <path>")
+    }
+    let url = ConfigLocation.resolve(
+        explicitPath: explicitPath,
+        environment: ProcessInfo.processInfo.environment,
+        homeDirectory: FileManager.default.homeDirectoryForCurrentUser
+    )
+    let session = watchSession(configURL: url)
+    let now = Date()
+    let outcome = session.round(now: now, calendar: .current, remember: false)
+    let document = StatusDocument(outcome: outcome, configPath: url.path, historyPath: session.historyFile.url.path,
+                                  generatedAt: now)
+    do {
+        FileHandle.standardOutput.write(try document.encoded() + Data("\n".utf8))
+    } catch {
+        printError("aikana: the status could not be written as JSON: \(error)")
+        throw Stop(code: .software)
     }
 }
 
