@@ -32,7 +32,12 @@ public struct WatchSession: Sendable {
     /// - Parameter announce: Whether the caller tells the user about problems and recoveries. Only then is it
     ///   worked out what is new to tell, and noted as told. A caller that only shows the state, such as the
     ///   command line tool, must leave this off, or it would use up what the app has yet to announce.
-    public func round(now: Date, calendar: Calendar, announce: Bool = false) -> Outcome {
+    /// - Parameter remember: Whether what was seen is saved to the history. A caller that only reports, such as
+    ///   `aikana status --json` asked by another program, leaves this off so that it never overwrites what the app
+    ///   saves at the same moment. Nothing is lost: the next round that remembers sees the same runs. A round
+    ///   that does not remember may not announce, because what it told would be forgotten.
+    public func round(now: Date, calendar: Calendar, announce: Bool = false, remember: Bool = true) -> Outcome {
+        precondition(remember || !announce, "a round that announces must remember what it told")
         let config: Config
         do {
             config = try ConfigLoader.load(contentsOf: configURL)
@@ -47,6 +52,9 @@ public struct WatchSession: Sendable {
         }
         let reports = watch.look(at: config, history: &history, now: now, calendar: calendar)
         let alerts = announce ? AlertPlanner.plan(reports: reports, history: &history) : []
+        guard remember else {
+            return .looked(config: config, reports: reports, alerts: alerts, saveProblem: nil)
+        }
         do {
             try historyFile.save(history)
         } catch {
