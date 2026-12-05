@@ -47,7 +47,7 @@ Without a tag it fails unless the version is the same `X.Y.Z` everywhere and the
 
 4. Try the image as a user gets it: upload it to a draft release, download it with a browser (so it is quarantined), open it, drag the app to Applications and start it. The only prompt should be the usual one for an app downloaded from the internet.
 5. Publish the GitHub release for the tag, with the image attached and notes on what changed.
-6. `release.sh` also added the new version to `appcast.xml` in the working tree, signed with the update key and pointing at `…/releases/download/v0.2.0/Aikana-0.2.0.dmg`. Open a PR with only that change and merge it **after** the release is published, so the feed never names a download that is not there yet. Installed copies see the update once it is on `main`.
+6. `release.sh` also added the new version to `appcast.xml` in the working tree, signed with the update key and pointing at `…/releases/download/v0.2.0/Aikana-0.2.0.dmg`. Open a PR with only that change and merge it **after** the release is published, so the feed never names a download that is not there yet. Installed copies see the update once it is on `main`, but not at once: `raw.githubusercontent.com` may serve the old feed for up to 5 minutes after the merge (it caches the gzip copy Sparkle fetches apart from the plain one, so a fresh `curl` without `--compressed` proves nothing), and an app that checked in that time keeps the old answer for 5 minutes more. Wait 10 minutes before trying "Check for Updates…" on an installed copy of the previous release; it should offer the new version and install it.
 
 The feed URL (`SUFeedURL` in `Aikana/Info.plist`) is built into every copy ever shipped. Keep `appcast.xml` at the root of `main`.
 
