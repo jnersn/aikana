@@ -26,7 +26,7 @@ cd "$root"
 
 profile="${AIKANA_NOTARY_PROFILE:-aikana-notary}"
 sparkle_account="${AIKANA_SPARKLE_ACCOUNT:-aikana}"
-repository="https://github.com/nordlate/aikana"
+repository="https://github.com/jnersn/aikana"
 project="Aikana.xcodeproj"
 packages="build/SourcePackages"
 sparkle_bin="$packages/artifacts/sparkle/Sparkle/bin"
