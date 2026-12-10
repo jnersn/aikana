@@ -86,4 +86,4 @@ The Xcode project also has an `AikanaCLI` tool target that compiles `Packages/Ai
 
 ## Tasks
 
-Tasks are GitHub issues in `nordlate/aikana`. Versions change only in a separate bump PR; feature and fix PRs do not touch them.
+Tasks are GitHub issues in `jnersn/aikana`. Versions change only in a separate bump PR; feature and fix PRs do not touch them.

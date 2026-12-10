@@ -51,6 +51,8 @@ Without a tag it fails unless the version is the same `X.Y.Z` everywhere and the
 
 The feed URL (`SUFeedURL` in `Aikana/Info.plist`) is built into every copy ever shipped. Keep `appcast.xml` at the root of `main`.
 
+Copies up to 0.3.0 fetch the feed from `raw.githubusercontent.com/nordlate/aikana/…`, and the entries for 0.2.0 and 0.3.0 in `appcast.xml` name downloads under `github.com/nordlate/aikana`. The repository moved to `jnersn/aikana` on 2026-12-09, and GitHub serves both old addresses from the new location. That holds only while the `nordlate` organization exists and has no repository named `aikana`: never delete the organization, and never create that repository in it.
+
 ## One-time setup on the Mac that releases
 
 - The team's **Developer ID Application** certificate, with its private key, in the login Keychain. `release.sh` finds it by team ID, so no name is written in the repo.

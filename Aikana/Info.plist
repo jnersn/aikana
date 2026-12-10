@@ -5,7 +5,7 @@
 	<!-- Merged into the generated Info.plist. Only keys Xcode has no build setting for go here. -->
 	<!-- Sparkle: where to look for updates, and the public half of the key updates are signed with. -->
 	<key>SUFeedURL</key>
-	<string>https://raw.githubusercontent.com/nordlate/aikana/main/appcast.xml</string>
+	<string>https://raw.githubusercontent.com/jnersn/aikana/main/appcast.xml</string>
 	<key>SUPublicEDKey</key>
 	<string>Si1+3XjcnZoqtwftnCWjP4W5hyTyK47JwgM1FebQTF4=</string>
 </dict>
