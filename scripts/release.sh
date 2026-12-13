@@ -7,7 +7,7 @@
 # the exported app beside it, and appcast.xml in the repo updated with the new
 # version, ready for its own PR. Stops at the first error.
 #
-# Needs, on this Mac (see RELEASING.md):
+# Needs, on this Mac (see docs/RELEASING.md):
 # - the team's Developer ID Application certificate in the Keychain,
 # - a notarytool Keychain profile, named aikana-notary unless
 #   AIKANA_NOTARY_PROFILE names another,
@@ -78,7 +78,7 @@ if [ -z "$identity" ]; then
 fi
 
 if ! xcrun notarytool history --keychain-profile "$profile" > /dev/null 2>&1; then
-    echo "error: notarytool profile \"$profile\" does not work; see RELEASING.md" >&2
+    echo "error: notarytool profile \"$profile\" does not work; see docs/RELEASING.md" >&2
     exit 1
 fi
 
@@ -89,7 +89,7 @@ xcodebuild -resolvePackageDependencies -project "$project" -scheme Aikana \
 signing_key="$("$sparkle_bin/generate_keys" --account "$sparkle_account" -p 2>/dev/null || true)"
 trusted_key="$(/usr/libexec/PlistBuddy -c "Print :SUPublicEDKey" Aikana/Info.plist)"
 if [ -z "$signing_key" ]; then
-    echo "error: no Sparkle signing key for account \"$sparkle_account\" in the Keychain; see RELEASING.md" >&2
+    echo "error: no Sparkle signing key for account \"$sparkle_account\" in the Keychain; see docs/RELEASING.md" >&2
     exit 1
 fi
 if [ "$signing_key" != "$trusted_key" ]; then
