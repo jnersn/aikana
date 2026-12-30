@@ -86,6 +86,12 @@ public struct JobRecord: Sendable, Equatable, Codable {
     public var reason: String
     public var stateSince: Date
     public var lastEvaluatedAt: Date
+    /// When a look last reached the machine and could read the job, or else when the job was first looked at.
+    /// Whether the machine slept through a scheduled time is worked out from this, not from `lastEvaluatedAt`,
+    /// which looks in vain move too. For a job on an interval it also moves when a look could not read the job
+    /// but left the sleep until then out of the interval, so that it is not left out twice.
+    /// `nil` in a record from before this was kept.
+    public var lastReadAt: Date?
     /// The most recent verdicts the job settled on, oldest first. `waiting`, `running` and `unknown` are passing
     /// moments between verdicts and are not listed, and a verdict is not listed twice in a row.
     public var transitions: [Transition]
@@ -113,6 +119,7 @@ public struct JobRecord: Sendable, Equatable, Codable {
         reason: String = "",
         stateSince: Date? = nil,
         lastEvaluatedAt: Date? = nil,
+        lastReadAt: Date? = nil,
         transitions: [Transition] = []
     ) {
         self.watchingSince = watchingSince
@@ -134,6 +141,7 @@ public struct JobRecord: Sendable, Equatable, Codable {
         self.reason = reason
         self.stateSince = stateSince ?? watchingSince
         self.lastEvaluatedAt = lastEvaluatedAt ?? watchingSince
+        self.lastReadAt = lastReadAt
         self.transitions = transitions
     }
 }

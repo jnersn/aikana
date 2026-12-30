@@ -207,6 +207,7 @@ A job can exit with code 0 and still have produced nothing. Checks say what a su
 - **Linux:** checks work on a Linux host, but when it last started or woke is not read yet, and neither are systemd and cron. A Linux machine that may be offline is therefore taken to have been off for as long as it could not be reached.
 - **A machine that may be offline, between two looks:** when Aikana itself was not looking, the machine is taken to have gone away right after the last look that found it.
 - **A machine that may be offline and comes back with a problem** (its clock is off, or its answer is not understood) counts as away until a look can rely on it. If it slept after a scheduled time in that stretch, or cannot say when it woke, that time is not reported missed.
+- **A machine that was awake but could not be read, and then slept,** is taken to have slept all the while. A run it missed in that time is reported only once the grace after its wake is over.
 - **A file or argument with a line break in it** cannot be used on another machine.
 - **The app and `aikana status` at the same moment.** Both read the history, look, and write it back. If the two overlap, what the one that finishes first saw is overwritten. It is seen again at the next look. `aikana status --json` saves nothing, so it never does this.
 

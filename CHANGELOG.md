@@ -8,6 +8,7 @@ The project uses semantic versioning. Before 1.0.0, a minor version may change t
 - Debug builds of the app keep their own history, so running one no longer uses up the installed app's notifications or overwrites what it has seen.
 - New logo colours: the app icon is a white mark on an apricot gradient in place of cream on navy, and the mark is larger and casts a small shadow.
 - A run missed on a machine that may be offline is no longer hidden when the machine first comes back with its clock off or an answer Aikana does not understand.
+- A run that a machine slept through is no longer called missed right after the wake when Aikana had looked in vain meanwhile. It gets its grace from the wake, as it does otherwise.
 
 ## v0.3.0
 

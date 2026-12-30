@@ -48,13 +48,29 @@ extension EvaluationPass {
             return settled
         }
         var from = due
-        let lookedSinceDue = previous.map { $0.lastEvaluatedAt >= due } ?? false
+        let lookedSinceDue = lastRead.map { $0 >= due } ?? false
         if !lookedSinceDue, let woke = evidence.awakeSince, woke > due, woke <= now {
             from = woke
         }
         record.openRun = due
         record.openRunGraceFrom = from
         return from
+    }
+
+    /// For a look that knows since when the machine is awake but could not read the job: settles what the wake
+    /// means for the job now, by the timetable it had. The next look may read the job and not know of the wake.
+    mutating func settleWake() {
+        guard let woke = evidence.awakeSince, woke <= now, let timetable = record.timetable else { return }
+        if !timetable.calendarRules.isEmpty {
+            // If the run turns out to have happened, the scheduled time is no longer open and this is dropped.
+            if let due = openRun(timetable) {
+                _ = graceStart(for: due)
+            }
+        } else if timetable.interval != nil {
+            _ = intervalStart()
+            // Any sleep until now is left out of the interval. A later look must not leave it out again.
+            record.lastReadAt = now
+        }
     }
 
     mutating func decideWithNothingOpen(latestDue: Date?) -> JobEvaluation {
@@ -118,9 +134,9 @@ extension EvaluationPass {
     /// It never moves for any other reason, so a job that is overdue stays overdue through a wake.
     mutating func intervalStart() -> Date {
         var from = record.intervalFrom ?? record.watchingSince
-        if let woke = evidence.awakeSince, let lastLook = previous?.lastEvaluatedAt, woke > lastLook, woke <= now {
-            // Nobody looked between the last evaluation and the wake: that stretch is the sleep.
-            from = from.addingTimeInterval(woke.timeIntervalSince(lastLook))
+        if let woke = evidence.awakeSince, let lastRead, woke > lastRead, woke <= now {
+            // No look read the job between then and the wake: that stretch is taken to be the sleep.
+            from = from.addingTimeInterval(woke.timeIntervalSince(lastRead))
         }
         if let lastRun = record.lastRun, lastRun > from {
             from = lastRun
