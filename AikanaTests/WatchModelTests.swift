@@ -101,10 +101,35 @@ final class WatchModelTests: WatchModelTestCase {
         XCTAssertEqual(model.saveProblem, "What was seen could not be saved to /h.json: the disk is full")
         XCTAssertEqual(model.reports.map(\.id), ["a"])
         XCTAssertEqual(model.menuBarImageName, "MenuBar-attention")
+        XCTAssertEqual(model.headline, "The history cannot be saved")
 
         await model.refresh()
         XCTAssertNil(model.saveProblem)
         XCTAssertEqual(model.menuBarImageName, "MenuBar")
+        XCTAssertEqual(model.headline, "Everything is fine")
+    }
+
+    /// The headline is also what VoiceOver says for the menu bar icon, so it never says that all is fine, or
+    /// nothing at all, while the icon asks for a look.
+    func testTheHeadlineSaysWhyTheIconAsksForALookWhenTheHistoryCannotBeSaved() async {
+        func unsaved(_ reports: JobReport...) -> WatchSession.Outcome {
+            .looked(config: config(), reports: reports, alerts: [], saveProblem: .unwritable(path: "/h.json", reason: "the disk is full"))
+        }
+        let model = model(rounds: Rounds([unsaved(), unsaved(report("a", .unknown)), unsaved(report("a", .failed), report("b", .ok))]))
+
+        await model.refresh()
+        XCTAssertEqual(model.badge, .attention)
+        XCTAssertEqual(model.headline, "The history cannot be saved")
+
+        await model.refresh()
+        XCTAssertEqual(model.badge, .attention)
+        XCTAssertEqual(model.headline, "The history cannot be saved")
+
+        // A job in trouble is said first; the line above the footer still tells about the history.
+        await model.refresh()
+        XCTAssertEqual(model.badge, .failure)
+        XCTAssertEqual(model.headline, "1 job needs attention")
+        XCTAssertNotNil(model.saveProblem)
     }
 
     func testAFixedConfigBringsTheListBack() async {

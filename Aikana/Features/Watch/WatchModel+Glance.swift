@@ -80,10 +80,14 @@ extension WatchModel {
             return "The history file cannot be used"
         case .jobs:
             let reports = reports
+            let attention = reports.count { $0.panelKind == .attention }
+            if attention == 0, saveProblem != nil {
+                // The badge asks for a look, so this must say why.
+                return "The history cannot be saved"
+            }
             if reports.isEmpty {
                 return "No jobs configured"
             }
-            let attention = reports.count { $0.panelKind == .attention }
             switch attention {
             case 0: return "Everything is fine"
             case 1: return "1 job needs attention"
