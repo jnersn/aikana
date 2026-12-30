@@ -61,17 +61,19 @@ public enum JobAssessor {
     ///
     /// The scheduler's answer still holds, so the runs it shows are noted at the time they were seen. A verdict would
     /// need the checks, which were not finished: that part of the record stays as it was.
+    /// For a job never looked at before, the watch begins here.
     ///
     /// - Returns: The record to go on from.
-    public static func observe(job: Job, evidence: Evidence, previous: JobRecord, now: Date, calendar: Calendar) -> JobRecord {
+    public static func observe(job: Job, evidence: Evidence, previous: JobRecord?, now: Date, calendar: Calendar) -> JobRecord {
         var evidence = evidence
         evidence.checks = []
         var record = JobEvaluator.evaluate(job: job, evidence: evidence, previous: previous, now: now, calendar: calendar).record
-        record.state = previous.state
-        record.reason = previous.reason
-        record.stateSince = previous.stateSince
-        record.stateBeforeUnreadable = previous.stateBeforeUnreadable
-        record.transitions = previous.transitions
+        let verdict = previous ?? JobRecord(watchingSince: now)
+        record.state = verdict.state
+        record.reason = verdict.reason
+        record.stateSince = verdict.stateSince
+        record.stateBeforeUnreadable = verdict.stateBeforeUnreadable
+        record.transitions = verdict.transitions
         return record
     }
 

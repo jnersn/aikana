@@ -111,6 +111,10 @@ public struct JobWatch: Sendable {
                     result = look(at: job, on: machine, previous: previous, earlierAwake: earlierAwake, clock: clock)
                     attempts += 1
                 }
+                if result.record != nil, remembered.jobs[job.id] == nil {
+                    // The first verdict on a job is news, also when an attempt before it left something to go on from.
+                    result.report.changed = true
+                }
                 found.set(job.id, (result.report, result.record))
             }
         }
@@ -294,7 +298,7 @@ public struct JobWatch: Sendable {
         record.runs = RunLog.note(assessment.evaluation, in: record.runs ?? [])
         report.runs = record.runs ?? []
         var attempt = Attempt(report: report, record: record, began: began)
-        if let previous, isFromOneStretch, hasSlept(since: machine) {
+        if isFromOneStretch, hasSlept(since: machine) {
             attempt.observed = JobAssessor.observe(job: job, evidence: evidence, previous: previous, now: now, calendar: machine.calendar)
         }
         return attempt

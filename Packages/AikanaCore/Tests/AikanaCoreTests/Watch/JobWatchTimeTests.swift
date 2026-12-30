@@ -72,7 +72,7 @@ final class JobWatchTimeTests: WatchTestCase {
             let moment = moment
             let sleep: @Sendable () -> Void = { moment.set("2026-11-14 08:00", awakeSince: "2026-11-14 07:59") }
             if sleepsDuringChecks {
-                host.duringNextCommand(sleep)
+                host.duringNextCheck(sleep)
             } else {
                 let first = runner.calls.count + 1
                 runner.whileRunning { if $0 == first { sleep() } }
@@ -84,6 +84,51 @@ final class JobWatchTimeTests: WatchTestCase {
             XCTAssertEqual(history.jobs["report"]?.lastRun, TestClock.date("2026-11-13 02:00"))
             XCTAssertEqual(try look(at: "2026-11-14 08:29", job: job).state, .waiting)
             XCTAssertEqual(try look(at: "2026-11-14 09:00", job: job).state, .missed)
+        }
+    }
+
+    /// A look that a sleep cuts in two during the checks knows what two looks would, one on each side of the sleep.
+    /// That holds for a job that was never looked at before too.
+    func testALookCutInTwoByASleepComesToWhatTwoLooksWould() throws {
+        host.put("/reports/a.md", modified: "2026-11-13 02:00")
+        let job = """
+            { id: 'report', source: { launchd: 'com.example.exit-3' }, checks: [ { type: 'file-age', path: '/reports/*.md', maxAge: '9d' } ] }
+            """
+        for (isWatched, runsAfterwards) in [(true, 5), (true, 6), (false, 5), (false, 6)] {
+            var outcomes: [[JobState]] = []
+            var records: [JobRecord] = []
+            for isCutInTwo in [true, false] {
+                history = History()
+                runner.answer(target, output: Self.printed(runs: 5))
+                moment.set("2026-11-13 21:00", awakeSince: "2026-11-13 08:00")
+                if isWatched {
+                    try look(at: "2026-11-13 22:00", job: job)
+                }
+                let (runner, moment, target) = (runner!, moment, target)
+                let sleep: @Sendable () -> Void = {
+                    moment.set("2026-11-14 08:00", awakeSince: "2026-11-14 07:59")
+                    runner.answer(target, output: Self.printed(runs: runsAfterwards))
+                }
+                if isCutInTwo {
+                    host.duringNextCheck(sleep)
+                }
+                var report = try look(at: "2026-11-13 23:00", job: job)
+                if isCutInTwo {
+                    XCTAssertEqual(report.changed, !isWatched || report.state != .waiting)
+                } else {
+                    sleep()
+                    report = try look(at: "2026-11-14 08:00", job: job)
+                }
+                records.append(try XCTUnwrap(history.jobs["report"]))
+                outcomes.append([report.state, try look(at: "2026-11-14 08:29", job: job).state, try look(at: "2026-11-14 09:00", job: job).state])
+            }
+            let expected: [JobState] = runsAfterwards == 6 ? [.ok, .ok, .ok] : [.waiting, .waiting, .missed]
+            let message = "watched before: \(isWatched), runs afterwards: \(runsAfterwards)"
+            XCTAssertEqual(outcomes, [expected, expected], message)
+            XCTAssertEqual(records[0].watchingSince, records[1].watchingSince, message)
+            XCTAssertEqual(records[0].lastRun, records[1].lastRun, message)
+            XCTAssertEqual(records[0].lastRunCount, records[1].lastRunCount, message)
+            XCTAssertEqual(records[0].openRunGraceFrom, records[1].openRunGraceFrom, message)
         }
     }
 
@@ -106,7 +151,7 @@ final class JobWatchTimeTests: WatchTestCase {
         try look(at: "2026-11-13 22:58", job: Self.jobWithCheck)
         runner.answer(target, output: Self.printed(runs: 6))
         let moment = moment
-        host.duringNextCommand { moment.set("2026-11-14 08:00", awakeSince: "2026-11-14 07:59") }
+        host.duringNextCheck { moment.set("2026-11-14 08:00", awakeSince: "2026-11-14 07:59") }
 
         XCTAssertEqual(try look(at: "2026-11-13 23:00", job: Self.jobWithCheck).state, .waiting)
         XCTAssertEqual(try look(at: "2026-11-14 09:00", job: Self.jobWithCheck).state, .missed)
@@ -120,7 +165,7 @@ final class JobWatchTimeTests: WatchTestCase {
         runner.answer(target, output: Self.printed(runs: 6))
         XCTAssertEqual(try look(at: "2026-11-13 02:01", job: Self.jobWithCheck).state, .failed)
         let moment = moment
-        host.duringNextCommand { moment.set("2026-11-13 14:00", awakeSince: "2026-11-13 13:59") }
+        host.duringNextCheck { moment.set("2026-11-13 14:00", awakeSince: "2026-11-13 13:59") }
 
         let report = try look(at: "2026-11-13 12:00", job: Self.jobWithCheck)
 
