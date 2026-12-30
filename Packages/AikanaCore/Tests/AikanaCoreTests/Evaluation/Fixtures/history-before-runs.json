@@ -1,0 +1,131 @@
+{
+  "jobs" : {
+    "backup" : {
+      "alerted" : "missed",
+      "checkState" : {
+        "commands" : {
+          "\/usr\/local\/bin\/absent" : {
+            "checkedAt" : "2026-11-14T02:38:00Z",
+            "outcome" : {
+              "result" : {
+                "couldNotRun" : {
+                  "_0" : "there is no such program"
+                }
+              }
+            }
+          },
+          "\/usr\/local\/bin\/count" : {
+            "checkedAt" : "2026-11-14T02:37:00Z",
+            "outcome" : {
+              "provesRunAt" : "2026-11-13T02:01:00Z",
+              "result" : {
+                "passed" : {
+
+                }
+              }
+            }
+          },
+          "\/usr\/local\/bin\/later" : {
+            "checkedAt" : "2026-11-14T02:39:00Z",
+            "outcome" : {
+              "result" : {
+                "skipped" : {
+                  "_0" : "the run still has time"
+                }
+              }
+            }
+          },
+          "\/usr\/local\/bin\/verify" : {
+            "checkedAt" : "2026-11-14T02:36:00Z",
+            "outcome" : {
+              "detail" : "2 files differ",
+              "result" : {
+                "failed" : {
+                  "_0" : "it exited with 1"
+                }
+              }
+            },
+            "since" : "2026-11-14T02:00:00Z"
+          }
+        },
+        "logBaselines" : {
+          "\/Users\/example\/logs\/backup.log" : {
+            "position" : {
+              "identity" : 1234567,
+              "noted" : "2026-11-13T02:40:00Z",
+              "offset" : 1024,
+              "tail" : "c3RhcnQK"
+            },
+            "since" : "2026-11-14T02:00:00Z"
+          }
+        },
+        "logMarks" : {
+          "\/Users\/example\/logs\/backup.log" : {
+            "date" : "2026-11-14T02:40:00Z",
+            "position" : {
+              "identity" : 1234567,
+              "noted" : "2026-11-14T02:40:00Z",
+              "offset" : 2048,
+              "tail" : "ZG9uZQo="
+            }
+          }
+        }
+      },
+      "extraRunSeenAt" : "2026-11-13T11:20:00Z",
+      "intervalFrom" : "2026-11-14T01:45:00Z",
+      "lastEvaluatedAt" : "2026-11-14T02:40:00Z",
+      "lastObservedAt" : "2026-11-14T02:40:00Z",
+      "lastRun" : "2026-11-13T02:01:00Z",
+      "lastRunCount" : 4,
+      "offlineSince" : "2026-11-14T00:30:00Z",
+      "openRun" : "2026-11-14T02:00:00Z",
+      "openRunGraceFrom" : "2026-11-14T02:05:00Z",
+      "reason" : "there is no sign of the run that was due at 2026-11-14 02:00",
+      "state" : "missed",
+      "stateBeforeUnreadable" : "ok",
+      "stateSince" : "2026-11-14T02:36:00Z",
+      "timetable" : {
+        "calendarRules" : [
+          {
+            "day" : 1,
+            "hour" : 2,
+            "minute" : 0,
+            "month" : 11,
+            "weekday" : 1
+          },
+          {
+            "hour" : 14,
+            "minute" : 30
+          }
+        ],
+        "interval" : 900
+      },
+      "transitions" : [
+        {
+          "date" : "2026-11-12T02:01:00Z",
+          "reason" : "the run due at 2026-11-12 02:00 happened",
+          "state" : "ok"
+        },
+        {
+          "date" : "2026-11-14T02:36:00Z",
+          "reason" : "there is no sign of the run that was due at 2026-11-14 02:00",
+          "state" : "missed"
+        }
+      ],
+      "unavailableSince" : "2026-11-13T09:00:00Z",
+      "unreadableSince" : "2026-11-14T01:00:00Z",
+      "watchingSince" : "2026-11-10T08:00:00Z"
+    },
+    "just-added" : {
+      "lastEvaluatedAt" : "2026-11-14T02:40:00Z",
+      "reason" : "",
+      "state" : "waiting",
+      "stateSince" : "2026-11-14T02:40:00Z",
+      "transitions" : [
+
+      ],
+      "watchingSince" : "2026-11-14T02:40:00Z"
+    }
+  },
+  "version" : 1
+}
