@@ -87,6 +87,20 @@ final class JobWatchTimeTests: WatchTestCase {
         }
     }
 
+    /// Two times slept through together are made up for by one run. A second sleep, in the middle of the look after
+    /// that wake, must not make them look like two times that each needed a run.
+    func testTimesSleptThroughTogetherStayOneWhenTheMacSleepsAgainDuringTheLook() throws {
+        moment.set("2026-11-13 21:00", awakeSince: "2026-11-13 08:00")
+        try look(at: "2026-11-13 22:00")
+        runner.answer(target, output: Self.printed(runs: 6))
+        let (moment, first) = (moment, runner.calls.count + 1)
+        runner.whileRunning { if $0 == first { moment.set("2026-11-15 09:00", awakeSince: "2026-11-15 08:59") } }
+        moment.set("2026-11-15 08:00", awakeSince: "2026-11-15 07:59")
+
+        XCTAssertEqual(try look(at: "2026-11-15 08:00").state, .ok)
+        XCTAssertEqual(try look(at: "2026-11-15 10:00").state, .ok)
+    }
+
     /// A run started by hand and counted before the sleep is not the one that was slept through either.
     func testARunStartedByHandBeforeASleepInTheMiddleOfALookDoesNotStandIn() throws {
         try look(at: "2026-11-13 22:58", job: Self.jobWithCheck)

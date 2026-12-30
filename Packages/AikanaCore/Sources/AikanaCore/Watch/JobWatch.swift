@@ -95,14 +95,20 @@ public struct JobWatch: Sendable {
                 var previous = remembered.jobs[job.id]
                 var result = look(at: job, on: machine, previous: previous, clock: clock)
                 var attempts = 1
+                var earlierAwake: [DateInterval] = []
                 while attempts < Self.attemptsPerJob, hasSlept(since: machine) {
                     // Part of what was found is from before the sleep and part from after it, and when the machine
                     // woke is out of date. Neither can be judged with the other, so all of it is asked again.
                     // What the scheduler said before the sleep still tells which runs were before it.
                     previous = result.observed ?? previous
-                    let began = result.began
+                    if let awakeSince = machine.uptime.awakeSince, awakeSince <= result.began {
+                        earlierAwake.append(DateInterval(start: awakeSince, end: result.began))
+                    }
                     machine = connect(to: machine.host, clock: clock, calendar: calendar)
-                    result = look(at: job, on: machine, previous: previous, awakeBeforeSleep: began, clock: clock)
+                    // One that reaches past the wake that is known now had a sleep in it, so it was not one stretch.
+                    let awakeSince = machine.uptime.awakeSince ?? .distantPast
+                    earlierAwake.removeAll { $0.end >= awakeSince }
+                    result = look(at: job, on: machine, previous: previous, earlierAwake: earlierAwake, clock: clock)
                     attempts += 1
                 }
                 found.set(job.id, (result.report, result.record))
@@ -237,12 +243,12 @@ public struct JobWatch: Sendable {
         at job: Job,
         on machine: Machine,
         previous: JobRecord?,
-        awakeBeforeSleep: Date? = nil,
+        earlierAwake: [DateInterval] = [],
         clock: () -> Date
     ) -> Attempt {
         let began = clock()
         var evidence = Self.evidence(of: machine)
-        evidence.awakeBeforeSleep = awakeBeforeSleep
+        evidence.earlierAwake = earlierAwake
         var report = JobReport(job: job, state: .unknown, reason: "", schedule: job.schedule?.summary ?? "")
         report.hostMayBeOffline = machine.host.mayBeOffline
         var logPaths: [String] = []

@@ -42,11 +42,8 @@ extension EvaluationPass {
 
     /// The moment to credit for runs that started some time after `since`, when the count was last read.
     ///
-    /// All that is certain is that they started after `since`. Two things narrow it down. Nothing runs while the
-    /// machine is asleep or off, so if it woke in between, they started after the wake. And if as many runs
-    /// started as were scheduled in that time, none of the scheduled ones is missing, and the latest scheduled
-    /// time can be credited. Scheduled times that passed during sleep are made up for by one run on wake, so
-    /// together they count as one.
+    /// The runs are counted off against what was scheduled, one waking stretch after another: a run from before a
+    /// sleep must not stand in for one that was slept through.
     func creditedRun(started: Int, since: Date, timetable: Timetable) -> Date {
         if timetable.calendarRules.isEmpty {
             // An interval has no scheduled times to tell apart. Crediting the moment the run was noticed can be
@@ -54,30 +51,43 @@ extension EvaluationPass {
             // by as much, which would raise a false alarm.
             return now
         }
-        let woke = evidence.awakeSince.flatMap { $0 > since && $0 <= now ? $0 : nil }
-        if let woke, let awake = evidence.awakeBeforeSleep, awake > since, awake < woke {
-            // Runs are counted off against what was scheduled before the sleep first. Those times had their run
-            // then, and it must not stand in for one that was slept through.
-            let before = timetable.calendarOccurrenceCount(after: since, through: awake, calendar: calendar, limit: started + 1)
-            if before > 0, started <= before {
-                let latest = timetable.lastCalendarOccurrence(onOrBefore: awake, calendar: calendar)
-                return started == before ? max(since, latest ?? since) : since
+        var started = started
+        var since = since
+        // After a restart the count starts over, so what it counts is from after it.
+        let earliestEnd = evidence.bootedAt ?? .distantPast
+        let latestEnd = evidence.awakeSince ?? .distantPast
+        for stretch in evidence.earlierAwake where stretch.end > max(since, earliestEnd) && stretch.end < latestEnd {
+            let part = credit(started: started, since: since, awakeSince: stretch.start, through: stretch.end, timetable: timetable)
+            if started <= part.scheduled {
+                return part.moment
             }
-            if before > 0 {
-                return creditedRun(started: started - before, since: awake, timetable: timetable)
-            }
+            started -= part.scheduled
+            since = stretch.end
         }
+        return credit(started: started, since: since, awakeSince: evidence.awakeSince, through: now, timetable: timetable).moment
+    }
+
+    /// The moment to credit for runs that started between `since` and `end`, and how many were scheduled then. The
+    /// machine was awake at both, and slept at most once in between.
+    ///
+    /// All that is certain is that the runs started after `since`. Two things narrow it down. Nothing runs while the
+    /// machine is asleep or off, so if it woke in between, they started after the wake. And if as many runs
+    /// started as were scheduled in that time, none of the scheduled ones is missing, and the latest scheduled
+    /// time can be credited. Scheduled times that passed during sleep are made up for by one run on wake, so
+    /// together they count as one.
+    private func credit(started: Int, since: Date, awakeSince: Date?, through end: Date, timetable: Timetable) -> (moment: Date, scheduled: Int) {
+        let woke = awakeSince.flatMap { $0 > since && $0 <= end ? $0 : nil }
         let earliest = woke ?? since
         let sleptThroughOne = woke != nil
             && (timetable.nextCalendarOccurrence(after: since, calendar: calendar).map { $0 <= earliest } ?? false)
         // Counting stops as soon as it is clear that more were scheduled than started.
-        let scheduledAwake = timetable.calendarOccurrenceCount(after: earliest, through: now, calendar: calendar, limit: started + 1)
+        let scheduledAwake = timetable.calendarOccurrenceCount(after: earliest, through: end, calendar: calendar, limit: started + 1)
         let scheduled = scheduledAwake + (sleptThroughOne ? 1 : 0)
         guard scheduled > 0, started >= scheduled,
-              let latestDue = timetable.lastCalendarOccurrence(onOrBefore: now, calendar: calendar) else {
-            return earliest
+              let latestDue = timetable.lastCalendarOccurrence(onOrBefore: end, calendar: calendar) else {
+            return (earliest, scheduled)
         }
-        return max(earliest, latestDue)
+        return (max(earliest, latestDue), scheduled)
     }
 
     static func later(_ first: Date?, _ second: Date?) -> Date? {
