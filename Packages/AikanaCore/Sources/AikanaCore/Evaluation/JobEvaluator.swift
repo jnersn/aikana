@@ -163,6 +163,9 @@ struct EvaluationPass {
             guard awakeSince == nil else { return }
             let off = max(0, now.timeIntervalSince(offlineSince))
             record.intervalFrom = min((record.intervalFrom ?? record.watchingSince).addingTimeInterval(off), now)
+            // All the time until now is given. If the job cannot be read at this look, the next one that can must
+            // not add a sleep from before now again.
+            record.lastReadAt = now
             return
         }
         guard let open = openRun(timetable) else { return }

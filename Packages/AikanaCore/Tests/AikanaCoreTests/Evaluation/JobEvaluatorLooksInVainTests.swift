@@ -75,6 +75,41 @@ final class JobEvaluatorLooksInVainTests: XCTestCase {
         XCTAssertEqual(job.evaluate(at: "2026-11-14 08:56", loaded(runs: 6, timetable: hourly, awakeSince: "2026-11-13 08:00")).state, .missed)
     }
 
+    /// The look that found the machine again could tell neither when it woke nor how the job was. It gave the job
+    /// the whole time away; the next look, which knows of the wake, must not give it that time once more.
+    func testTheTimeAwayIsGivenToAnIntervalJobOnlyOnce() {
+        let hourly = Timetable(interval: 3600)
+        func afterComingBack(lastRunAt lastLook: String) -> Scenario {
+            let job = Scenario()
+            job.evaluate(at: "2026-11-14 00:00", loaded(runs: 5, mayBeOffline: true, timetable: hourly, awakeSince: "2026-11-13 08:00"))
+            let runs = lastLook == "2026-11-14 00:50" ? 6 : 5
+            job.evaluate(at: lastLook, loaded(runs: runs, mayBeOffline: true, timetable: hourly, awakeSince: "2026-11-13 08:00"))
+            job.evaluate(at: "2026-11-14 03:00", offline(mayBeOffline: true))
+            let unreadable = Evidence(hostMayBeOffline: true, source: SourceEvidence(availability: .unknown(reason: "launchctl did not answer")))
+            XCTAssertEqual(job.evaluate(at: "2026-11-14 08:00", unreadable).state, .unknown)
+            return job
+        }
+        func state(of job: Scenario, at moment: String, awakeSince: String = "2026-11-14 07:59") -> JobState {
+            job.evaluate(at: moment, loaded(runs: job.record?.lastRunCount ?? 0, mayBeOffline: true, timetable: hourly, awakeSince: awakeSince)).state
+        }
+
+        // Already missed when the machine went away: it stays missed.
+        let missed = afterComingBack(lastRunAt: "2026-11-14 02:00")
+        XCTAssertEqual(state(of: missed, at: "2026-11-14 08:01"), .missed)
+
+        // Fine when the machine went away: it has what was left of its interval and grace, and no more.
+        let fine = afterComingBack(lastRunAt: "2026-11-14 00:50")
+        XCTAssertEqual(state(of: fine, at: "2026-11-14 08:01"), .ok)
+        XCTAssertEqual(state(of: fine, at: "2026-11-14 09:30"), .ok)
+        XCTAssertEqual(state(of: fine, at: "2026-11-14 09:31"), .missed)
+
+        // A sleep after that look is a new one, and does not count either.
+        let sleptAgain = afterComingBack(lastRunAt: "2026-11-14 00:50")
+        XCTAssertEqual(state(of: sleptAgain, at: "2026-11-14 10:01", awakeSince: "2026-11-14 10:00"), .ok)
+        XCTAssertEqual(state(of: sleptAgain, at: "2026-11-14 11:30", awakeSince: "2026-11-14 10:00"), .ok)
+        XCTAssertEqual(state(of: sleptAgain, at: "2026-11-14 11:31", awakeSince: "2026-11-14 10:00"), .missed)
+    }
+
     /// A record from before `lastReadAt` was kept, saved while the machine was away. It says when that began.
     func testARecordSavedByAnEarlierVersionWhileTheMachineWasAwayIsReadRight() {
         let hourly = Timetable(interval: 3600)

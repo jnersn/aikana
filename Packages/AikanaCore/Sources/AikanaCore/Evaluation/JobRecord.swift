@@ -88,7 +88,8 @@ public struct JobRecord: Sendable, Equatable, Codable {
     public var lastEvaluatedAt: Date
     /// When a look last reached the machine and could read the job, or else when the job was first looked at.
     /// Whether the machine slept through a scheduled time is worked out from this, not from `lastEvaluatedAt`,
-    /// which looks in vain move too. `nil` in a record from before this was kept.
+    /// which looks in vain move too. For a job on an interval it also moves when a time away has been left out of
+    /// the interval in full, so that no part of it is left out twice. `nil` in a record from before this was kept.
     public var lastReadAt: Date?
     /// The most recent verdicts the job settled on, oldest first. `waiting`, `running` and `unknown` are passing
     /// moments between verdicts and are not listed, and a verdict is not listed twice in a row.
