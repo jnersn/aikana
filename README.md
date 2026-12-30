@@ -59,7 +59,7 @@ The format has a version, `schema`. Removing or renaming a field, or changing wh
 |---|---|
 | `schema` | `1` |
 | `aikana_version` | the version that wrote it |
-| `generated_at` | when the look was made |
+| `generated_at` | when the document was made, after every job was looked at |
 | `config_path`, `history_path` | the files used |
 | `overall` | `fine`, `needs_attention` or `failure`, as the menu bar icon shows it. A config or history that cannot be used is `needs_attention`. |
 | `problem` | `null`, or why no job could be looked at: `kind` (`config` or `history`), `path`, `messages` (one line each, for a person). `jobs` is then empty. |
@@ -212,6 +212,7 @@ A job can exit with code 0 and still have produced nothing. Checks say what a su
 - **The app and `aikana status` at the same moment.** Both read the history, look, and write it back. If the two overlap, what the one that finishes first saw is overwritten. It is seen again at the next look. `aikana status --json` saves nothing, so it never does this.
 
 - **Switched off at the scheduled time.** launchd does not make up for a time that passed while the Mac was off. Aikana reports that as missed once the grace after starting is over. It is true, even though nothing is wrong with the job.
+- **Asleep at the very moment the run count is read.** It cannot be told whether the count is from before the sleep or after it. A run started by hand just before can then stand in for one that was slept through, and a job Aikana had never looked at before is watched only from the wake on.
 - **Looking only now and then.** The run count has no timestamps. When Aikana has not looked for a while, it compares how many runs started with how many were scheduled. A run started by hand in that gap can then stand in for a scheduled one that did not happen, and a reload after an unseen run can hide it. With the app looking every minute this does not arise.
 - **Log files** count as evidence when they are written. A log that something else also writes to makes a job look as if it ran.
 - **A timetable with both calendar times and an interval** is judged by its calendar times only, and the interval's runs account for them.

@@ -103,6 +103,10 @@ public struct Evidence: Sendable, Equatable {
     /// The machine has been awake without a break since this moment: its last wake, or its start.
     /// A scheduled time that passed while it slept counts from here.
     public var awakeSince: Date?
+    /// Earlier stretches in which the machine is known to have been awake, oldest first, each from its wake to a moment
+    /// before it slept again. Known when sleeps cut a look into pieces. They tell the scheduled times that were slept
+    /// through, which share one run for each sleep, from those that passed while the machine was awake.
+    public var earlierAwake: [DateInterval]
     /// When the machine last started. The scheduler's run counts start over then.
     public var bootedAt: Date?
     public var checks: [CheckOutcome]
@@ -113,6 +117,7 @@ public struct Evidence: Sendable, Equatable {
         hostMayBeOffline: Bool = false,
         source: SourceEvidence? = nil,
         awakeSince: Date? = nil,
+        earlierAwake: [DateInterval] = [],
         bootedAt: Date? = nil,
         checks: [CheckOutcome] = []
     ) {
@@ -121,6 +126,7 @@ public struct Evidence: Sendable, Equatable {
         self.hostMayBeOffline = hostMayBeOffline
         self.source = source
         self.awakeSince = awakeSince
+        self.earlierAwake = earlierAwake
         self.bootedAt = bootedAt
         self.checks = checks
     }

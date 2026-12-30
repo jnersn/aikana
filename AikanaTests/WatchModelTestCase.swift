@@ -76,7 +76,7 @@ class WatchModelTestCase: XCTestCase {
         return WatchModel(environment: WatchModel.Environment(
             configURL: URL(fileURLWithPath: "/tmp/example/config.json5"),
             historyURL: URL(fileURLWithPath: "/tmp/example/history.json"),
-            round: { _ in await rounds.next() },
+            round: { await rounds.next() },
             configFingerprint: { fingerprint.value },
             readLog: { path, host in .text("\(host.id):\(path)") },
             deliver: { await told.add($0) },

@@ -98,6 +98,7 @@ final class JobWatchTests: WatchTestCase {
 
     private func look(_ jobs: String, hosts: String = "", history: inout History, at time: String? = nil) throws -> [JobReport] {
         let config = try ConfigFixture.load(Self.configText(jobs: jobs, hosts: hosts))
-        return watch.look(at: config, history: &history, now: time.map { TestClock.date($0) } ?? now, calendar: calendar)
+        let moment = time.map { TestClock.date($0) } ?? now
+        return watch.look(at: config, history: &history, clock: { moment }, calendar: calendar)
     }
 }

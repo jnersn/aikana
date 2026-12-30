@@ -29,6 +29,7 @@ public struct WatchSession: Sendable {
     /// Both files are read anew every round, so a change to the config takes effect at the next round and
     /// two programs taking turns with one history file see each other's records.
     ///
+    /// - Parameter clock: Tells the time. See ``JobWatch/look(at:history:clock:calendar:)``.
     /// - Parameter announce: Whether the caller tells the user about problems and recoveries. Only then is it
     ///   worked out what is new to tell, and noted as told. A caller that only shows the state, such as the
     ///   command line tool, must leave this off, or it would use up what the app has yet to announce.
@@ -36,7 +37,12 @@ public struct WatchSession: Sendable {
     ///   `aikana status --json` asked by another program, leaves this off so that it never overwrites what the app
     ///   saves at the same moment. Nothing is lost: the next round that remembers sees the same runs. A round
     ///   that does not remember may not announce, because what it told would be forgotten.
-    public func round(now: Date, calendar: Calendar, announce: Bool = false, remember: Bool = true) -> Outcome {
+    public func round(
+        clock: @Sendable () -> Date,
+        calendar: Calendar,
+        announce: Bool = false,
+        remember: Bool = true
+    ) -> Outcome {
         precondition(remember || !announce, "a round that announces must remember what it told")
         let config: Config
         do {
@@ -50,7 +56,7 @@ public struct WatchSession: Sendable {
         } catch {
             return .historyProblem(error)
         }
-        let reports = watch.look(at: config, history: &history, now: now, calendar: calendar)
+        let reports = watch.look(at: config, history: &history, clock: clock, calendar: calendar)
         let alerts = announce ? AlertPlanner.plan(reports: reports, history: &history) : []
         guard remember else {
             return .looked(config: config, reports: reports, alerts: alerts, saveProblem: nil)

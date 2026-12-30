@@ -243,6 +243,6 @@ final class JobWatchRemoteTests: XCTestCase {
             remoteShell: shell ?? { _ in Self.localShell(home: home, fakeBin: fakeBin) },
             remoteLaunchctlPath: self.fakeBin.appending(path: "launchctl").path
         )
-        return watch.look(at: config, history: &history, now: now, calendar: .current)
+        return watch.look(at: config, history: &history, clock: { now }, calendar: .current)
     }
 }

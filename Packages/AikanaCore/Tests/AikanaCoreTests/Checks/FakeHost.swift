@@ -16,6 +16,7 @@ final class FakeHost: HostAccess, @unchecked Sendable {
     private var unreadable: Set<String> = []
     private var commandAnswer: Result<CommandResult, CommandError> = .success(CommandResult(exitCode: 0))
     private var recordedCommands: [[String]] = []
+    private var hook: (@Sendable () -> Void)?
     private var recordedReads: [String] = []
     private var nextIdentity: UInt64 = 100
 
@@ -51,12 +52,22 @@ final class FakeHost: HostAccess, @unchecked Sendable {
         lock.withLock { _ = unreadable.insert(path) }
     }
 
+    /// Called once, while the next check looks for its files or runs its command.
+    func duringNextCheck(_ hook: @escaping @Sendable () -> Void) {
+        lock.withLock { self.hook = hook }
+    }
+
     func answerCommands(with result: Result<CommandResult, CommandError>) {
         lock.withLock { commandAnswer = result }
     }
 
     func files(matching pattern: String) throws(HostAccessError) -> [HostFile] {
         try refuseIfUnreadable(pattern)
+        let hook = lock.withLock {
+            defer { self.hook = nil }
+            return self.hook
+        }
+        hook?()
         return lock.withLock {
             files.filter { fnmatch(pattern, $0.key, FNM_PATHNAME) == 0 }
                 .map { HostFile(path: $0.key, modified: $0.value.modified, size: $0.value.size, identity: $0.value.identity) }
@@ -83,10 +94,12 @@ final class FakeHost: HostAccess, @unchecked Sendable {
     }
 
     func run(_ arguments: [String], timeout: TimeInterval) throws(CommandError) -> CommandResult {
-        let answer = lock.withLock {
+        let (answer, hook) = lock.withLock {
+            defer { self.hook = nil }
             recordedCommands.append(arguments)
-            return commandAnswer
+            return (commandAnswer, self.hook)
         }
+        hook?()
         return try answer.get()
     }
 

@@ -28,7 +28,7 @@ final class WatchModel {
         var configURL: URL
         var historyURL: URL
         /// One round: read the config and the history, look at every job, save.
-        var round: @Sendable (Date) async -> WatchSession.Outcome
+        var round: @Sendable () async -> WatchSession.Outcome
         /// Something that changes whenever the config file does.
         var configFingerprint: @Sendable () -> String
         /// The end of a log file on a machine.
@@ -113,7 +113,7 @@ final class WatchModel {
             lookAgain = false
             // The fingerprint is taken before the round, so a change made during it is noticed afterwards.
             lastFingerprint = environment.configFingerprint()
-            let outcome = await environment.round(Date())
+            let outcome = await environment.round()
             apply(outcome)
             await announce(outcome)
         } while lookAgain

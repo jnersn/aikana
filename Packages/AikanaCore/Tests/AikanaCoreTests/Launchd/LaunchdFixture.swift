@@ -31,10 +31,16 @@ final class FakeCommandRunner: CommandRunner, @unchecked Sendable {
     private let lock = NSLock()
     private var answers: [String: Result<CommandResult, CommandError>] = [:]
     private var recorded: [[String]] = []
+    private var hook: (@Sendable (Int) -> Void)?
 
     /// Each call as the executable followed by its arguments.
     var calls: [[String]] {
         lock.withLock { recorded }
+    }
+
+    /// Called while a command runs, before its answer is taken, with how many have been run so far.
+    func whileRunning(_ hook: @escaping @Sendable (Int) -> Void) {
+        lock.withLock { self.hook = hook }
     }
 
     /// Sets what to answer when the last argument is `target`. Anything else is answered as not found.
@@ -47,10 +53,12 @@ final class FakeCommandRunner: CommandRunner, @unchecked Sendable {
     }
 
     func run(_ executable: String, arguments: [String], input: Data?, timeout: TimeInterval) throws(CommandError) -> CommandResult {
-        let answer = lock.withLock {
+        let (hook, count) = lock.withLock {
             recorded.append([executable] + arguments)
-            return answers[arguments.last ?? ""]
+            return (self.hook, recorded.count)
         }
+        hook?(count)
+        let answer = lock.withLock { answers[arguments.last ?? ""] }
         return try (answer ?? .success(LaunchdFixture.notFound)).get()
     }
 }
