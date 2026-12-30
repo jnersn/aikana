@@ -62,17 +62,30 @@ final class Switches: @unchecked Sendable {
     }
 }
 
+/// When the Mac a test's model runs on last woke.
+final class Wake: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: Date?
+
+    var value: Date? {
+        get { lock.withLock { stored } }
+        set { lock.withLock { stored = newValue } }
+    }
+}
+
 /// A model fed with lined-up rounds, with everything it reaches outside replaced.
 @MainActor
 class WatchModelTestCase: XCTestCase {
     let fingerprint = Fingerprint()
     let told = Told()
     let switches = Switches()
+    let wake = Wake()
 
     func model(rounds: Rounds) -> WatchModel {
         let fingerprint = fingerprint
         let told = told
         let switches = switches
+        let wake = wake
         return WatchModel(environment: WatchModel.Environment(
             configURL: URL(fileURLWithPath: "/tmp/example/config.json5"),
             historyURL: URL(fileURLWithPath: "/tmp/example/history.json"),
@@ -82,7 +95,8 @@ class WatchModelTestCase: XCTestCase {
             deliver: { await told.add($0) },
             requestNotificationPermission: { true },
             readSwitch: { switches.value[$0] },
-            writeSwitch: { name, value in switches.value[name] = value }
+            writeSwitch: { name, value in switches.value[name] = value },
+            wokeAt: { wake.value }
         ))
     }
 

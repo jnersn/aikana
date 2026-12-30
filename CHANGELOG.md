@@ -14,6 +14,7 @@ The project uses semantic versioning. Before 1.0.0, a minor version may change t
 - A `command` check waits for a late run also when the run before it exited with an error. Before, it was run too early, and that result could be taken for the late run's for up to 15 minutes.
 - A run that starts while Aikana is in the middle of a look, or that is made up for when the Mac slept in the middle of one, is no longer called missed later. A machine asked right before such a sleep is no longer reported to have its clock off.
 - `generated_at` in `aikana status --json` is the time after the last job was looked at, not the time the look began, so no time in the document is later than it.
+- Waking the Mac starts one look at every job, not two in a row.
 - A job judged by its checks alone that has failed no longer shows as waiting again after every wake. It stays failed until its checks pass.
 
 ## v0.3.0

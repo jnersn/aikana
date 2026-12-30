@@ -40,6 +40,9 @@ final class WatchModel {
         /// A switch the user set, by name; `nil` when it was never set.
         var readSwitch: @Sendable (String) -> Bool?
         var writeSwitch: @Sendable (String, Bool) -> Void
+        /// When this Mac last woke; `nil` if that is not known. Never the time it started: every look began after
+        /// that, so it would make each look seem to be from after the wake.
+        var wokeAt: @Sendable () -> Date?
     }
 
     /// The names the user's switches are stored under.
@@ -52,6 +55,8 @@ final class WatchModel {
     static let lookInterval: Duration = .seconds(60)
     /// How often the config file is checked for a change.
     static let configCheckInterval: Duration = .seconds(2)
+    /// How long the timer waits before it asks again whether a look that is under way has ended.
+    static let busyInterval: Duration = .seconds(2)
 
     private(set) var content: Content = .starting
     private(set) var lastLooked: Date?
@@ -85,6 +90,10 @@ final class WatchModel {
     @ObservationIgnored private let environment: Environment
     @ObservationIgnored private var lookAgain = false
     @ObservationIgnored private var lastFingerprint: String?
+    /// When the latest look began, whether or not it has ended.
+    @ObservationIgnored private var latestLookBegan: Date?
+    /// When the latest look ended, on a clock that goes on during sleep and that nobody can set.
+    @ObservationIgnored private var latestLookEnded: ContinuousClock.Instant?
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     /// What was last told about each job since the app started. When the history cannot be saved, the same
     /// alert comes back at every look; this keeps it from being told again.
@@ -109,7 +118,9 @@ final class WatchModel {
         }
         isLooking = true
         repeat {
-            lookingSince = Date()
+            let began = Date()
+            lookingSince = began
+            latestLookBegan = began
             lookAgain = false
             // The fingerprint is taken before the round, so a change made during it is noticed afterwards.
             lastFingerprint = environment.configFingerprint()
@@ -119,6 +130,26 @@ final class WatchModel {
         } while lookAgain
         isLooking = false
         lookingSince = nil
+        latestLookEnded = .now
+    }
+
+    /// Looks again after a wake, unless the latest look began after it. The timer goes on during sleep, so it
+    /// often runs out at the wake and has started that look already. When the time of the wake is not known, it looks.
+    func refreshAfterWake() async {
+        if let latestLookBegan, let wokeAt = environment.wokeAt(), latestLookBegan >= wokeAt {
+            return
+        }
+        await refresh()
+    }
+
+    /// How long the timer has to wait: until `lookInterval` has passed since the latest look ended, whatever
+    /// that look was for. Zero when a look is due.
+    func timeUntilNextLook(now: ContinuousClock.Instant = .now) -> Duration {
+        if isLooking {
+            return Self.busyInterval
+        }
+        guard let latestLookEnded else { return .zero }
+        return max(.zero, Self.lookInterval - latestLookEnded.duration(to: now))
     }
 
     /// Looks again if the config file is not the one that was last read.
@@ -136,9 +167,12 @@ final class WatchModel {
         }
         tasks = [
             Task { [weak self] in
-                while !Task.isCancelled {
-                    await self?.refresh()
-                    try? await Task.sleep(for: Self.lookInterval)
+                while !Task.isCancelled, let wait = self?.timeUntilNextLook() {
+                    if wait > .zero {
+                        try? await Task.sleep(for: wait)
+                    } else {
+                        await self?.refresh()
+                    }
                 }
             },
             Task { [weak self] in
@@ -149,7 +183,7 @@ final class WatchModel {
             },
             Task { [weak self] in
                 for await _ in wakes {
-                    await self?.refresh()
+                    await self?.refreshAfterWake()
                 }
             }
         ]

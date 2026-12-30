@@ -35,7 +35,8 @@ extension WatchModel {
             deliver: { await notifier.deliver($0) },
             requestNotificationPermission: { await notifier.requestPermission() },
             readSwitch: { UserDefaults.standard.object(forKey: $0) as? Bool },
-            writeSwitch: { UserDefaults.standard.set($1, forKey: $0) }
+            writeSwitch: { UserDefaults.standard.set($1, forKey: $0) },
+            wokeAt: lastWake
         ))
         notifier.onOpen = { [weak model] jobID in
             model?.showJob(withID: jobID)
@@ -74,6 +75,9 @@ extension WatchModel {
         }
         return "\(info.st_ino) \(info.st_size) \(info.st_mtimespec.tv_sec).\(info.st_mtimespec.tv_nsec)"
     }
+
+    /// When this Mac last woke, for telling whether a look is from before the wake.
+    nonisolated static let lastWake: @Sendable () -> Date? = { SystemUptime.wokeAt() }
 
     /// Yields each time the Mac wakes from sleep.
     static func systemWakes() -> AsyncStream<Void> {
