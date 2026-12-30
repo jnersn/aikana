@@ -6,6 +6,7 @@ The project uses semantic versioning. Before 1.0.0, a minor version may change t
 
 - New builds fetch the update feed from the repository's new address under the `jnersn` account. Builds that already exist keep their old feed address.
 - Debug builds of the app keep their own history, so running one no longer uses up the installed app's notifications or overwrites what it has seen.
+- New logo colours: the app icon is a white mark on an apricot gradient in place of cream on navy, and the mark is larger.
 
 ## v0.3.0
 
