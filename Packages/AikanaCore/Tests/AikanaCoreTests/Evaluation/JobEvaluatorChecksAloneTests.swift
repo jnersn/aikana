@@ -89,6 +89,23 @@ final class JobEvaluatorChecksAloneTests: XCTestCase {
         }
     }
 
+    /// The same for a scheduled time: the grace that was running from the wake goes on, and runs out when it would have.
+    func testAGraceUnderWayInAnOlderRecordIsKept() {
+        for (state, expected) in [(JobState.waiting, JobState.waiting), (.ok, .waiting), (.failed, .failed)] {
+            let job = Scenario(source: nil, schedule: daily)
+            job.record = JobRecord(
+                watchingSince: TestClock.date("2026-11-10 12:00"),
+                timetable: Timetable(schedule: daily),
+                state: state,
+                lastEvaluatedAt: TestClock.date("2026-11-14 08:10")
+            )
+            XCTAssertEqual(look(job, "2026-11-14 08:11", passes: false, awakeSince: "2026-11-14 08:00"), expected, "\(state)")
+            XCTAssertEqual(look(job, "2026-11-14 08:30", passes: false, awakeSince: "2026-11-14 08:00"), expected, "\(state)")
+            XCTAssertEqual(look(job, "2026-11-14 08:31", passes: false, awakeSince: "2026-11-14 08:00"), .failed, "\(state)")
+            XCTAssertEqual(look(job, "2026-11-14 13:01", passes: false, awakeSince: "2026-11-14 13:00"), .failed, "\(state)")
+        }
+    }
+
     // MARK: - Helpers
 
     @discardableResult

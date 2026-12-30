@@ -196,7 +196,7 @@ struct EvaluationPass {
             expectedRun = due
             runBeforeExpected = timetable.lastCalendarOccurrence(onOrBefore: due.addingTimeInterval(-1), calendar: calendar)
             nextRun = timetable.nextCalendarOccurrence(after: now, calendar: calendar)
-            deadline = graceStart(for: due).addingTimeInterval(job.grace)
+            deadline = graceStartByChecks(for: due).addingTimeInterval(job.grace)
         } else {
             let window = (timetable.interval ?? 0) + job.grace
             hasNoScheduledTimes = true
