@@ -30,7 +30,8 @@ extension WatchModel {
             deliver: { await notifier.deliver($0) },
             requestNotificationPermission: { await notifier.requestPermission() },
             readSwitch: { UserDefaults.standard.object(forKey: $0) as? Bool },
-            writeSwitch: { UserDefaults.standard.set($1, forKey: $0) }
+            writeSwitch: { UserDefaults.standard.set($1, forKey: $0) },
+            awakeSince: { SystemUptime.awakeSince() }
         ))
         notifier.onOpen = { [weak model] jobID in
             model?.showJob(withID: jobID)
