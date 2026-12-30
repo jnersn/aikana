@@ -57,7 +57,7 @@ public enum JobAssessor {
         // of the file that proves it. What was noted for the run is kept under the date it will be asked by.
         state.move(from: first.outputSince, to: evaluation.outputSince)
         let proven = context(for: evaluation)
-        if !proven.runIsOpen, outcomes.contains(where: \.isSkipped) {
+        if !proven.runIsOpen, checksProvedTheRun(evaluation, unlike: first), outcomes.contains(where: \.isSkipped) {
             // A check has just shown that the run happened. The commands that were waiting for it are run now: a
             // verdict without them could call a job fine that they are about to fail.
             (outcomes, state) = CheckRunner.runSkipped(of: job.checks, in: outcomes, on: host, context: proven, state: state)
@@ -91,6 +91,13 @@ public enum JobAssessor {
     }
 
     // swiftlint:enable function_parameter_count
+
+    /// Whether the checks showed a run that was not known without them, and no scheduled time is left open. The state
+    /// does not tell: a check that fails, or an old exit code, makes a job failed without any new run.
+    private static func checksProvedTheRun(_ evaluation: JobEvaluation, unlike first: JobEvaluation) -> Bool {
+        guard evaluation.record.openRun == nil, let run = evaluation.record.lastRun else { return false }
+        return first.record.lastRun.map { run > $0 } ?? true
+    }
 
     /// Whether there is any point in running the checks now.
     private static func checksApply(_ evaluation: JobEvaluation, _ evidence: Evidence) -> Bool {

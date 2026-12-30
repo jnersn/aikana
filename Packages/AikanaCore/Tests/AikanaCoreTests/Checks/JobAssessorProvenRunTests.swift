@@ -101,4 +101,42 @@ final class JobAssessorProvenRunTests: JobAssessorTestCase {
         XCTAssertEqual(assessment.outcomes.last?.result, .skipped("it is run once the job has run"))
         XCTAssertEqual(host.commands.count, before)
     }
+
+    // MARK: - No proof
+
+    /// No run has been due yet, and a file is missing. That fails the job, but shows no run for a command to judge.
+    func testACommandIsNotRunWhenAnotherCheckFailsBeforeAnyRunWasDue() {
+        let checks = [Check.fileAge(path: backup, maxAge: nil), verify]
+        record = nil
+
+        for moment in ["2026-11-14 12:00", "2026-11-14 12:01", "2026-11-14 12:02"] {
+            let assessment = assess(at: moment, checks, Scenario.loaded(runs: nil))
+            XCTAssertEqual(assessment.evaluation.state, .failed, moment)
+            XCTAssertEqual(assessment.outcomes.last?.result, .skipped("it is run once the job has run"), moment)
+        }
+
+        XCTAssertNil(record?.lastRun)
+        XCTAssertEqual(host.commands, [])
+    }
+
+    /// The proof is for the 10:00 run. The one due at 11:00 is still open, and it is the exit code of a run before that
+    /// makes the job failed, not a run that the command could judge.
+    func testACommandIsNotRunForAnOlderExitCodeWhileTheNextRunIsOpen() {
+        let hourly = Timetable(calendarRules: [.init(minute: 0)])
+        let checks = [Check.fileAge(path: backup, maxAge: nil), verify]
+        let failedBefore = Scenario.loaded(runs: nil, exit: .code(1), timetable: hourly)
+        record = nil
+        host.put("/backup/a.tar", modified: "2026-11-14 09:10")
+        assess(at: "2026-11-14 09:30", checks, Scenario.loaded(runs: nil, timetable: hourly))
+        XCTAssertEqual(assess(at: "2026-11-14 10:31", checks, failedBefore).evaluation.state, .missed)
+        let before = host.commands.count
+
+        host.put("/backup/a.tar", modified: "2026-11-14 10:50")
+        let assessment = assess(at: "2026-11-14 11:01", checks, failedBefore)
+
+        XCTAssertEqual(assessment.evaluation.state, .failed)
+        XCTAssertEqual(assessment.evaluation.reason, "its last run exited with code 1")
+        XCTAssertEqual(assessment.evaluation.expectedRun, TestClock.date("2026-11-14 11:00"))
+        XCTAssertEqual(host.commands.count, before)
+    }
 }
