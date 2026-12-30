@@ -1,4 +1,5 @@
 @testable import Aikana
+import AikanaCore
 import XCTest
 
 /// When the model looks by itself: on its timer and after a wake, and not twice for one wake.
@@ -56,7 +57,14 @@ final class WatchModelTimingTests: WatchModelTestCase {
         XCTAssertEqual(count, 2)
     }
 
-    func testAWakeCausesALookWhenItsTimeCannotBeRead() async {
+    /// The time this Mac started must not stand in for a wake that is not known: every look began after it.
+    func testTheTimeOfTheLastWakeIsNeverTheTimeTheMacStarted() throws {
+        let bootedAt = try XCTUnwrap(SystemUptime.bootedAt())
+
+        XCTAssertNotEqual(WatchModel.lastWake(), bootedAt)
+    }
+
+    func testAWakeCausesALookWhenItsTimeIsNotKnown() async {
         let rounds = Rounds([looked()])
         let model = model(rounds: rounds)
         await model.refresh()

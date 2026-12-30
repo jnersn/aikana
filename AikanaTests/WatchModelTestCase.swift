@@ -96,7 +96,7 @@ class WatchModelTestCase: XCTestCase {
             requestNotificationPermission: { true },
             readSwitch: { switches.value[$0] },
             writeSwitch: { name, value in switches.value[name] = value },
-            awakeSince: { wake.value }
+            wokeAt: { wake.value }
         ))
     }
 

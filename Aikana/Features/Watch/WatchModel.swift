@@ -40,8 +40,9 @@ final class WatchModel {
         /// A switch the user set, by name; `nil` when it was never set.
         var readSwitch: @Sendable (String) -> Bool?
         var writeSwitch: @Sendable (String, Bool) -> Void
-        /// When this Mac last woke or started; `nil` if that cannot be read.
-        var awakeSince: @Sendable () -> Date?
+        /// When this Mac last woke; `nil` if that is not known. Never the time it started: every look began after
+        /// that, so it would make each look seem to be from after the wake.
+        var wokeAt: @Sendable () -> Date?
     }
 
     /// The names the user's switches are stored under.
@@ -133,9 +134,9 @@ final class WatchModel {
     }
 
     /// Looks again after a wake, unless the latest look began after it. The timer goes on during sleep, so it
-    /// often runs out at the wake and has started that look already.
+    /// often runs out at the wake and has started that look already. When the time of the wake is not known, it looks.
     func refreshAfterWake() async {
-        if let latestLookBegan, let awakeSince = environment.awakeSince(), latestLookBegan >= awakeSince {
+        if let latestLookBegan, let wokeAt = environment.wokeAt(), latestLookBegan >= wokeAt {
             return
         }
         await refresh()
