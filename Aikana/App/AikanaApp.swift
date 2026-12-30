@@ -2,14 +2,13 @@ import SwiftUI
 
 @main
 struct AikanaApp: App {
-    @State private var model: WatchModel
+    /// Not private, so that a test can see that it does not watch.
+    @State var model: WatchModel
     @State private var updater: Updater?
 
     init() {
         let model = WatchModel.live()
-        if !WatchModel.isHostingTests {
-            model.start(wakes: WatchModel.systemWakes())
-        }
+        model.start(unlessHostingTests: WatchModel.isHostingTests, wakes: WatchModel.systemWakes())
         _model = State(initialValue: model)
         _updater = State(initialValue: Updater.forThisBuild(hostingTests: WatchModel.isHostingTests))
     }

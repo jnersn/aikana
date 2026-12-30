@@ -4,15 +4,20 @@ import Foundation
 
 extension WatchModel {
     /// The model for the real thing: this Mac, the user's config and history files.
-    static func live() -> WatchModel {
-        let home = FileManager.default.homeDirectoryForCurrentUser
+    ///
+    /// With `hostingTests` it leaves the disk alone and does not listen for clicked notifications.
+    static func live(
+        home: URL = FileManager.default.homeDirectoryForCurrentUser,
+        hostingTests: Bool = isHostingTests
+    ) -> WatchModel {
         let variables = ProcessInfo.processInfo.environment
         let configURL = ConfigLocation.resolve(explicitPath: nil, environment: variables, homeDirectory: home)
         let historyFile = historyFile(environment: variables, homeDirectory: home)
         let watch = JobWatch(
             homeDirectory: home,
             userID: getuid(),
-            controlDirectory: home.appending(path: JobWatch.defaultControlDirectory)
+            // The folder is made at once, so a test run goes without.
+            controlDirectory: hostingTests ? nil : home.appending(path: JobWatch.defaultControlDirectory)
         )
         let session = WatchSession(configURL: configURL, historyFile: historyFile, watch: watch)
         let notifier = SystemNotifier()
@@ -36,7 +41,7 @@ extension WatchModel {
             model?.showJob(withID: jobID)
             PanelOpener.open()
         }
-        if !isHostingTests {
+        if !hostingTests {
             notifier.activate()
         }
         return model

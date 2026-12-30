@@ -171,6 +171,25 @@ final class WatchModelTests: WatchModelTestCase {
 
     // MARK: - When it looks
 
+    func testItWatchesOnlyInAnAppThatDoesNotHostTests() async {
+        let rounds = Rounds([looked()])
+        let model = model(rounds: rounds)
+
+        model.start(unlessHostingTests: true, wakes: AsyncStream { $0.finish() })
+        XCTAssertFalse(model.isWatching)
+        for _ in 0..<100 {
+            await Task.yield()
+        }
+        let countWhileHosting = await rounds.count
+        XCTAssertEqual(countWhileHosting, 0)
+
+        model.start(unlessHostingTests: false, wakes: AsyncStream { $0.finish() })
+        XCTAssertTrue(model.isWatching)
+        while await rounds.count < 1 {
+            await Task.yield()
+        }
+    }
+
     func testAnUnchangedConfigFileDoesNotCauseALook() async {
         let rounds = Rounds([looked()])
         let model = model(rounds: rounds)

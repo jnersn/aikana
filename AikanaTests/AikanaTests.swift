@@ -10,6 +10,19 @@ final class AikanaTests: XCTestCase {
 
     func testTheAppDoesNotWatchWhileItHostsTests() {
         XCTAssertTrue(WatchModel.isHostingTests)
+        // The app as it is launched, this time by the test.
+        XCTAssertFalse(AikanaApp().model.isWatching)
+    }
+
+    func testMakingTheModelLeavesTheHomeFolderAloneWhileHostingTests() throws {
+        let home = FileManager.default.temporaryDirectory.appending(path: "AikanaTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+
+        let model = WatchModel.live(home: home, hostingTests: true)
+
+        XCTAssertFalse(model.isWatching)
+        XCTAssertEqual(try FileManager.default.subpathsOfDirectory(atPath: home.path), [])
     }
 
     func testTheAppDoesNotUpdateItselfWhileItHostsTests() {
