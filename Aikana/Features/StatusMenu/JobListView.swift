@@ -4,19 +4,10 @@ import SwiftUI
 /// Every job: those that need a look first, under headings when there is more than one kind.
 struct JobListView: View {
     let sections: [PanelSection]
-    let saveProblem: String?
     let select: (String) -> Void
 
     var body: some View {
         LazyVStack(alignment: .leading, spacing: 0) {
-            if let saveProblem {
-                Label(saveProblem, systemImage: "exclamationmark.triangle.fill")
-                    .font(.caption)
-                    .foregroundStyle(.orange)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 10)
-                    .padding(.top, 8)
-            }
             ForEach(sections) { section in
                 if sections.count > 1 {
                     Text(section.kind.title)

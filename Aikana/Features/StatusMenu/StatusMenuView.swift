@@ -28,6 +28,11 @@ struct StatusMenuView: View {
                 Divider()
                 content
             }
+            if let saveProblem = model.saveProblem {
+                // Below the list and the detail alike: it is why the menu bar icon asks for a look.
+                Divider()
+                SaveProblemView(message: saveProblem)
+            }
             if let updater, let version = updater.waitingVersion {
                 Divider()
                 UpdateReminderView(version: version) {
@@ -51,7 +56,8 @@ struct StatusMenuView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(model.headline)
                     .font(.system(size: 15, weight: .semibold))
-                    .lineLimit(1)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
                 if let note = subtitle {
                     Text(note)
                         .font(.callout)
@@ -118,7 +124,7 @@ struct StatusMenuView: View {
                 .frame(height: 220)
             } else {
                 ScrollView {
-                    JobListView(sections: model.sections, saveProblem: model.saveProblem) { model.showJob(withID: $0) }
+                    JobListView(sections: model.sections) { model.showJob(withID: $0) }
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { listHeight = $0 }
                 }
                 .scrollBounceBehavior(.basedOnSize)
@@ -156,6 +162,21 @@ private struct BadgeView: View {
         case .attention: .yellow
         case .failure: .red
         }
+    }
+}
+
+/// A line above the footer while what is seen cannot be written to the history file.
+private struct SaveProblemView: View {
+    let message: String
+
+    var body: some View {
+        Label(message, systemImage: "exclamationmark.triangle.fill")
+            .font(.callout)
+            .foregroundStyle(.orange)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
     }
 }
 
