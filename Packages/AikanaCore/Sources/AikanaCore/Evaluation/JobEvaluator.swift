@@ -121,18 +121,22 @@ struct EvaluationPass {
             record.offlineSince = record.offlineSince ?? previous?.lastEvaluatedAt ?? now
             return finish(.hostOffline, evidence.hostProblem ?? "its host cannot be reached")
         }
+        if let problem = evidence.hostProblem {
+            // The machine answers, but what it says cannot be relied on, and so neither can when it woke. The
+            // time away stays open: ending it here would forgive all of it, also what the job really missed.
+            return finishUnreadable(problem)
+        }
         if let offlineSince = record.offlineSince {
             record.offlineSince = nil
             comeBackOnline(offlineSince: offlineSince)
         }
-        // The machine answers, but what it says cannot be relied on.
-        return evidence.hostProblem.map { finishUnreadable($0) }
+        return nil
     }
 
-    /// The machine answers again. For one that is allowed to be off, what was due while it was off or asleep
-    /// is not held against the job, and nothing else is forgiven. A scheduled time that was already open when
-    /// the machine was last seen stays open. So does one that passed while the machine was awake and merely
-    /// out of reach: the job could run then, and whether it did shows in what the machine says now. That way
+    /// The machine answers again and can be relied on. For one that is allowed to be off, what was due while it was
+    /// off or asleep is not held against the job, and nothing else is forgiven. A scheduled time that was already
+    /// open when the machine was last seen stays open. So does one that passed while the machine was awake and
+    /// merely out of reach: the job could run then, and whether it did shows in what the machine says now. That way
     /// a machine that drops out of reach now and then cannot hide a job that never runs.
     ///
     /// - Parameter offlineSince: The last look at which the machine still answered.

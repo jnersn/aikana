@@ -256,4 +256,70 @@ final class JobEvaluatorHostTests: XCTestCase {
         XCTAssertEqual(later.state, .stale)
         XCTAssertEqual(later.reason, "its state has not been readable since 2026-11-14 03:00: the clock on tower differs from this Mac's by 3h")
     }
+
+    /// What a look finds at a machine that may be offline, answers, and cannot be relied on. When it woke is
+    /// not known then.
+    private func unreliable() -> Evidence {
+        Evidence(hostReachable: true, hostProblem: "the clock on tower differs from this Mac's by 3h", hostMayBeOffline: true)
+    }
+
+    func testAProblemOnComingBackDoesNotHideARunMissedWhileTheMachineWasAwake() {
+        let job = Scenario.watchedSinceYesterday()
+        job.evaluate(at: "2026-11-13 23:10", offline(mayBeOffline: true))
+        job.evaluate(at: "2026-11-14 08:50", offline(mayBeOffline: true))
+
+        XCTAssertEqual(job.evaluate(at: "2026-11-14 09:00", unreliable()).state, .unknown)
+        XCTAssertEqual(job.evaluate(at: "2026-11-14 09:01", unreliable()).state, .unknown)
+
+        let awake = "2026-11-12 08:00"
+        let back = job.evaluate(at: "2026-11-14 09:02", loaded(runs: 3, mayBeOffline: true, awakeSince: awake))
+        XCTAssertEqual(back.state, .missed)
+        XCTAssertEqual(back.reason, "there is no sign of the run that was due at 2026-11-14 02:00")
+        XCTAssertNil(job.record?.offlineSince)
+        XCTAssertEqual(job.evaluate(at: "2026-11-14 12:00", loaded(runs: 3, mayBeOffline: true, awakeSince: awake)).state, .missed)
+    }
+
+    func testAProblemOnComingBackDoesNotBlameTheJobForATimeTheMachineSleptThrough() {
+        let job = Scenario.watchedSinceYesterday()
+        job.evaluate(at: "2026-11-13 23:10", offline(mayBeOffline: true))
+        job.evaluate(at: "2026-11-14 09:00", unreliable())
+        // Out of reach once more before it can be relied on: still the same time away.
+        job.evaluate(at: "2026-11-14 09:01", offline(mayBeOffline: true))
+
+        let awake = "2026-11-14 08:55"
+        XCTAssertEqual(job.evaluate(at: "2026-11-14 09:02", loaded(runs: 3, mayBeOffline: true, awakeSince: awake)).state, .waiting)
+        XCTAssertEqual(job.evaluate(at: "2026-11-14 12:00", loaded(runs: 3, mayBeOffline: true, awakeSince: awake)).state, .waiting)
+        // The next scheduled time is judged as ever.
+        XCTAssertEqual(job.evaluate(at: "2026-11-15 03:00", loaded(runs: 3, mayBeOffline: true, awakeSince: awake)).state, .missed)
+    }
+
+    func testAProblemOnComingBackDoesNotHideARunThatHappened() {
+        let job = Scenario.watchedSinceYesterday()
+        job.evaluate(at: "2026-11-13 23:10", offline(mayBeOffline: true))
+        job.evaluate(at: "2026-11-14 09:00", unreliable())
+
+        let back = job.evaluate(at: "2026-11-14 09:01", loaded(runs: 4, mayBeOffline: true, awakeSince: "2026-11-12 08:00"))
+
+        XCTAssertEqual(back.state, .ok)
+        XCTAssertEqual(back.reason, "the run due at 2026-11-14 02:00 happened")
+    }
+
+    func testAProblemOnComingBackGivesAnIntervalJobOnlyTheTimeTheMachineWasOff() {
+        let hourly = Timetable(interval: 3600)
+        func states(awakeSince: String) -> [JobState] {
+            let job = Scenario()
+            job.evaluate(at: "2026-11-13 22:00", loaded(runs: 5, mayBeOffline: true, timetable: hourly))
+            job.evaluate(at: "2026-11-13 22:50", loaded(runs: 6, mayBeOffline: true, timetable: hourly))
+            job.evaluate(at: "2026-11-14 08:00", offline(mayBeOffline: true))
+            job.evaluate(at: "2026-11-14 09:00", unreliable())
+            return ["2026-11-14 09:01", "2026-11-14 10:20", "2026-11-14 10:30"].map {
+                job.evaluate(at: $0, loaded(runs: 6, mayBeOffline: true, timetable: hourly, awakeSince: awakeSince)).state
+            }
+        }
+
+        // Awake all along and only out of reach: the job had its hour long ago.
+        XCTAssertEqual(states(awakeSince: "2026-11-12 08:00"), [.missed, .missed, .missed])
+        // Off until 08:55: a full interval and its grace count from then.
+        XCTAssertEqual(states(awakeSince: "2026-11-14 08:55"), [.ok, .ok, .missed])
+    }
 }
