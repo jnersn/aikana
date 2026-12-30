@@ -16,6 +16,6 @@ let package = Package(
         .target(name: "AikanaCore"),
         .executableTarget(name: "AikanaCLI", dependencies: ["AikanaCore"]),
         // The fixtures are read from disk by path, so they are not resources of the test bundle.
-        .testTarget(name: "AikanaCoreTests", dependencies: ["AikanaCore"], exclude: ["Launchd/Fixtures"])
+        .testTarget(name: "AikanaCoreTests", dependencies: ["AikanaCore"], exclude: ["Evaluation/Fixtures", "Launchd/Fixtures"])
     ]
 )
