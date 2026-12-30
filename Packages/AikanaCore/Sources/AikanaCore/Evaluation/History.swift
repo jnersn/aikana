@@ -40,11 +40,14 @@ public struct HistoryFile: Sendable {
     public static let environmentVariable = "AIKANA_HISTORY"
 
     /// The history file to use: the one `AIKANA_HISTORY` names, or the default under the home directory.
-    public init(environment: [String: String], homeDirectory: URL) {
+    ///
+    /// - Parameter defaultPath: The default, relative to the home directory. A program that must not share the
+    ///   installed app's history, such as a Debug build of the app, gives its own.
+    public init(environment: [String: String], homeDirectory: URL, defaultPath: String = Self.defaultRelativePath) {
         if let path = environment[Self.environmentVariable], !path.isEmpty {
             url = URL(fileURLWithPath: path)
         } else {
-            url = homeDirectory.appending(path: Self.defaultRelativePath, directoryHint: .notDirectory)
+            url = homeDirectory.appending(path: defaultPath, directoryHint: .notDirectory)
         }
     }
 

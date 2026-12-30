@@ -16,6 +16,28 @@ final class AikanaTests: XCTestCase {
         XCTAssertNil(Updater.forThisBuild(hostingTests: true))
     }
 
+    #if DEBUG
+    func testADebugBuildDoesNotUseTheInstalledAppsHistory() {
+        let home = URL(fileURLWithPath: "/Users/example")
+        XCTAssertEqual(
+            WatchModel.historyFile(environment: [:], homeDirectory: home).url.path,
+            "/Users/example/Library/Application Support/Aikana Dev/history.json"
+        )
+        XCTAssertEqual(
+            WatchModel.historyFile(environment: ["AIKANA_HISTORY": "/tmp/h.json"], homeDirectory: home).url.path,
+            "/tmp/h.json"
+        )
+    }
+
+    func testTheRunningAppUsesTheHistoryFileOfItsBuild() {
+        let expected = WatchModel.historyFile(
+            environment: ProcessInfo.processInfo.environment,
+            homeDirectory: FileManager.default.homeDirectoryForCurrentUser
+        )
+        XCTAssertEqual(WatchModel.live().historyURL, expected.url)
+    }
+    #endif
+
     /// The `aikana` command line tool ships inside the app, at the same version.
     func testTheCommandLineToolShipsInsideTheApp() throws {
         let tool = Bundle.main.bundleURL.appending(path: "Contents/Helpers/aikana")
