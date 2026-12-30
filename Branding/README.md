@@ -9,10 +9,13 @@ Mark: a sun over a horizon with shortening bars beneath it, in white on an apric
 | Apricot, flat | `#DE7743` | Where a gradient does not fit: banner and preview backgrounds, theme colour, the mark on its own |
 | White | `#FFFFFF` | The mark, and the name on dark or apricot |
 | Ink | `#2B1B17` | The name on light |
+| Shadow | `#4A100C` at 43.5% | The mark's shadow on a tile |
 
 The tile's gradient is linear, straight from top to bottom.
 
 The mark is drawn in a 100 x 100 box and fills 84 x 70 of it, centred. On a tile the horizon bar spans 67% of the tile's width and lies on the tile's centre line. The two lower bars are at 94% and 88% opacity.
+
+On a tile the mark has a crisp shadow, 2 to the right and 3.75 down in the mark's own box, drawn only outside the mark so it never shows through the lower bars. Rounded tiles also have a thin inner rim, white at 18%. The mark on its own and the menu bar glyphs are flat.
 
 ## logo/
 
