@@ -19,9 +19,9 @@ extension WatchModel {
         let model = WatchModel(environment: Environment(
             configURL: configURL,
             historyURL: historyFile.url,
-            round: { now in
+            round: {
                 // Looking runs programs and reads files; it stays off the main thread.
-                await Task.detached { session.round(now: now, calendar: .current, announce: true) }.value
+                await Task.detached { session.round(clock: { Date() }, calendar: .current, announce: true) }.value
             },
             configFingerprint: { fingerprint(of: configURL) },
             readLog: { path, host in

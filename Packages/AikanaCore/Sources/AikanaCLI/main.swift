@@ -81,7 +81,7 @@ func status(_ arguments: [String]) throws(Stop) {
     }
     let (url, _) = try loadConfig("status", arguments)
     let session = watchSession(configURL: url)
-    switch session.round(now: Date(), calendar: .current) {
+    switch session.round(clock: { Date() }, calendar: .current) {
     case let .configProblem(error):
         // The file was usable a moment ago; it was changed in between.
         printError("\(url.path): not usable")
@@ -133,7 +133,7 @@ func statusJSON(_ arguments: [String]) throws(Stop) {
     )
     let session = watchSession(configURL: url)
     let now = Date()
-    let outcome = session.round(now: now, calendar: .current, remember: false)
+    let outcome = session.round(clock: { Date() }, calendar: .current, remember: false)
     let document = StatusDocument(outcome: outcome, configPath: url.path, historyPath: session.historyFile.url.path,
                                   generatedAt: now)
     do {

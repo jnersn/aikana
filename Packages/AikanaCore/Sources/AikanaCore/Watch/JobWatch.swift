@@ -18,6 +18,8 @@ public struct JobWatch: Sendable {
     /// How far another machine's clock may be from this Mac's. Beyond that, what it says about when things
     /// happened cannot be compared with when they were due.
     public static let clockTolerance: TimeInterval = 120
+    /// How often a job is looked at in one look, at most, when this Mac keeps falling asleep meanwhile.
+    static let attemptsPerJob = 3
 
     private let collector: LaunchdCollector
     private let host: any HostAccess
@@ -28,7 +30,7 @@ public struct JobWatch: Sendable {
     /// - Parameters:
     ///   - collector: Reads launchd on this Mac.
     ///   - host: This Mac, for checks.
-    ///   - uptime: This Mac's. Asked once per look.
+    ///   - uptime: This Mac's. Asked again after each job, to notice a sleep in the middle of a look.
     ///   - remoteShell: The shell on the machine an SSH alias names.
     ///   - remoteLaunchctlPath: Where `launchctl` is on other Macs. Tests put a stand-in here.
     public init(
@@ -80,15 +82,26 @@ public struct JobWatch: Sendable {
     ///
     /// - Parameter history: What was remembered. It is updated with what this look found, and the records of
     ///   jobs that are no longer in the config are dropped.
+    /// - Parameter clock: Tells the time. A look can take minutes, so each job is judged at the time its own state
+    ///   was read, not at the time the look began. May be asked from several threads at once.
     /// - Returns: One report per job, in the order of the config.
-    public func look(at config: Config, history: inout History, now: Date, calendar: Calendar) -> [JobReport] {
+    public func look(at config: Config, history: inout History, clock: @Sendable () -> Date, calendar: Calendar) -> [JobReport] {
         let hosts = config.hosts.filter { host in config.jobs.contains { $0.hostID == host.id } }
         let found = Found()
         let remembered = history
         DispatchQueue.concurrentPerform(iterations: hosts.count) { index in
-            let machine = connect(to: hosts[index], now: now, calendar: calendar)
+            var machine = connect(to: hosts[index], clock: clock, calendar: calendar)
             for job in config.jobs where job.hostID == machine.host.id {
-                found.set(job.id, look(at: job, on: machine, previous: remembered.jobs[job.id], now: now))
+                var result = look(at: job, on: machine, previous: remembered.jobs[job.id], clock: clock)
+                var attempts = 1
+                while attempts < Self.attemptsPerJob, hasSlept(since: machine) {
+                    // Part of what was found is from before the sleep and part from after it, and when the machine
+                    // woke is out of date. Neither can be judged with the other, so all of it is asked again.
+                    machine = connect(to: machine.host, clock: clock, calendar: calendar)
+                    result = look(at: job, on: machine, previous: remembered.jobs[job.id], clock: clock)
+                    attempts += 1
+                }
+                found.set(job.id, result)
             }
         }
         let results = found.all
@@ -134,7 +147,7 @@ public struct JobWatch: Sendable {
 
     // MARK: - Machines
 
-    /// One machine as it was found at the start of a look.
+    /// One machine as it was found at the start of a look, or after a sleep in the middle of one.
     private struct Machine {
         var host: Host
         /// For checks and logs. `nil` when the machine cannot be used.
@@ -144,22 +157,34 @@ public struct JobWatch: Sendable {
         var uptime = Uptime(awakeSince: nil, bootedAt: nil)
         /// The calendar its scheduled times are read in: its own time zone.
         var calendar: Calendar
+        /// Since when this Mac, not the machine, had been awake when the machine was asked.
+        var askedAwakeSince: Date?
         /// Why it could not be reached.
         var offline: String?
         /// Why it could be reached but not used.
         var problem: String?
     }
 
-    private func connect(to host: Host, now: Date, calendar: Calendar) -> Machine {
+    /// Whether this Mac has slept since the machine was asked about itself. The time it started is worked out from
+    /// its clock, so it moves by a fraction of a second when the clock is corrected; that is not a sleep.
+    private func hasSlept(since machine: Machine) -> Bool {
+        guard let awakeSince = uptime().awakeSince else { return false }
+        return machine.askedAwakeSince.map { awakeSince.timeIntervalSince($0) > 1 } ?? true
+    }
+
+    private func connect(to host: Host, clock: () -> Date, calendar: Calendar) -> Machine {
         var machine = Machine(host: host, calendar: calendar)
+        let thisMac = uptime()
+        machine.askedAwakeSince = thisMac.awakeSince
         switch host.connection {
         case .local:
             machine.access = self.host
             machine.collector = collector
-            machine.uptime = uptime()
+            machine.uptime = thisMac
         case let .ssh(alias):
             let shell = remoteShell(alias).forOneLook()
             let facts: RemoteFacts
+            let asked = clock()
             do {
                 facts = try RemoteHost.probe(shell)
             } catch {
@@ -169,7 +194,8 @@ public struct JobWatch: Sendable {
                 }
                 return machine
             }
-            let difference = abs(facts.now.timeIntervalSince(now))
+            // The machine read its clock at some moment between asking and answering, which can be long apart.
+            let difference = max(asked.timeIntervalSince(facts.now), facts.now.timeIntervalSince(clock()), 0)
             guard difference <= Self.clockTolerance else {
                 machine.problem = "the clock on \(host.id) differs from this Mac's by \(LaunchdJobDefinition.compact(seconds: Int((difference / 60).rounded()) * 60))"
                 return machine
@@ -192,7 +218,7 @@ public struct JobWatch: Sendable {
 
     // MARK: - One job
 
-    private func look(at job: Job, on machine: Machine, previous: JobRecord?, now: Date) -> (JobReport, JobRecord?) {
+    private func look(at job: Job, on machine: Machine, previous: JobRecord?, clock: () -> Date) -> (JobReport, JobRecord?) {
         var evidence = Evidence(
             hostReachable: machine.offline == nil,
             hostProblem: machine.offline ?? machine.problem,
@@ -231,7 +257,9 @@ public struct JobWatch: Sendable {
             host: machine.access ?? host,
             defaultLogPaths: logPaths,
             previous: previous,
-            now: now,
+            // Read after the job's state. A time from before it would date a run that started in between too early,
+            // and the scheduled time that run was for would look like one that nobody ran.
+            now: clock(),
             calendar: machine.calendar
         )
         Self.take(assessment.evaluation, into: &report)

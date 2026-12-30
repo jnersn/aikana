@@ -117,8 +117,9 @@ final class WatchSessionTests: WatchTestCase {
     }
 
     private func round(announce: Bool = false) -> WatchSession.Outcome {
-        WatchSession(configURL: configURL, historyFile: HistoryFile(url: historyURL), watch: watch)
-            .round(now: now, calendar: calendar, announce: announce)
+        let now = now
+        return WatchSession(configURL: configURL, historyFile: HistoryFile(url: historyURL), watch: watch)
+            .round(clock: { now }, calendar: calendar, announce: announce)
     }
 
     private func writeConfig(_ text: String) throws {

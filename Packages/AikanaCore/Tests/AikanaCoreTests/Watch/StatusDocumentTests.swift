@@ -145,8 +145,9 @@ final class StatusDocumentTests: WatchTestCase {
     // MARK: - Helpers
 
     private func round(remember: Bool, at time: Date? = nil) -> WatchSession.Outcome {
-        WatchSession(configURL: configURL, historyFile: HistoryFile(url: historyURL), watch: watch)
-            .round(now: time ?? now, calendar: calendar, remember: remember)
+        let moment = time ?? now
+        return WatchSession(configURL: configURL, historyFile: HistoryFile(url: historyURL), watch: watch)
+            .round(clock: { moment }, calendar: calendar, remember: remember)
     }
 
     private func reports(_ outcome: WatchSession.Outcome) -> [JobReport]? {

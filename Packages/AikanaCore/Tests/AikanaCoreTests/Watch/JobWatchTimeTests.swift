@@ -1,0 +1,189 @@
+import AikanaCore
+import XCTest
+
+/// Looks during which time passes: scheduled times go by and this Mac falls asleep between two answers.
+final class JobWatchTimeTests: WatchTestCase {
+    /// This Mac's clock and last wake, moved by the test while a look is under way.
+    private final class Moment: @unchecked Sendable {
+        private let lock = NSLock()
+        private var time = TestClock.date("2026-11-13 22:00")
+        private var woke = TestClock.date("2026-11-13 08:00")
+
+        var now: Date { lock.withLock { time } }
+        var uptime: JobWatch.Uptime { lock.withLock { JobWatch.Uptime(awakeSince: woke, bootedAt: nil) } }
+
+        func set(_ text: String, awakeSince: String? = nil) {
+            lock.withLock {
+                time = TestClock.date(text)
+                woke = awakeSince.map { TestClock.date($0) } ?? woke
+            }
+        }
+    }
+
+    private let target = "gui/501/com.example.exit-3"
+    private let moment = Moment()
+    private var history = History()
+
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        try addFailingAgent()
+        watch = makeWatch { _ in RemoteShell(runner: ProcessCommandRunner(), executable: "/usr/bin/false", arguments: []) }
+        runner.answer(target, output: Self.printed(runs: 5))
+    }
+
+    func testARunThatStartsDuringTheLookCountsForItsScheduledTime() throws {
+        try look(at: "2026-11-14 01:58")
+        let (runner, moment, target) = (runner!, moment, target)
+        // The look begins just before 02:00 and gets to the job just after.
+        runner.whileRunning { _ in
+            moment.set("2026-11-14 02:01")
+            runner.answer(target, output: Self.printed(runs: 6))
+        }
+
+        XCTAssertEqual(try look(at: "2026-11-14 01:59").state, .ok)
+        runner.whileRunning { _ in }
+
+        XCTAssertEqual(history.jobs["report"]?.lastEvaluatedAt, TestClock.date("2026-11-14 02:01"))
+        XCTAssertNil(history.jobs["report"]?.extraRunSeenAt)
+        XCTAssertEqual(try look(at: "2026-11-14 02:02").state, .ok)
+        XCTAssertEqual(try look(at: "2026-11-14 03:00").state, .ok)
+    }
+
+    func testARunMadeUpForAfterASleepInTheMiddleOfALookCounts() throws {
+        try look(at: "2026-11-13 22:59")
+        sleepDuringTheFirstCommand(runsAfterwards: 6)
+
+        XCTAssertEqual(try look(at: "2026-11-13 23:00").state, .ok)
+
+        XCTAssertEqual(try look(at: "2026-11-14 08:01").state, .ok)
+        XCTAssertEqual(try look(at: "2026-11-14 09:00").state, .ok)
+    }
+
+    func testARunNotMadeUpForYetHasItsGraceFromTheWakeInTheMiddleOfALook() throws {
+        try look(at: "2026-11-13 22:59")
+        sleepDuringTheFirstCommand(runsAfterwards: 5)
+
+        XCTAssertEqual(try look(at: "2026-11-13 23:00").state, .waiting)
+
+        XCTAssertEqual(try look(at: "2026-11-14 08:29").state, .waiting)
+        XCTAssertEqual(try look(at: "2026-11-14 08:30").state, .missed)
+    }
+
+    func testAJobIsReadAgainAfterASleepButNotForever() throws {
+        try look(at: "2026-11-13 22:59")
+        let before = runner.calls.count
+        sleepDuringTheFirstCommand(runsAfterwards: 6)
+        try look(at: "2026-11-13 23:00")
+        XCTAssertEqual(runner.calls.count, before + 2)
+
+        // A Mac that falls asleep at every attempt.
+        let (moment, start) = (moment, runner.calls.count)
+        runner.whileRunning { count in
+            let hour = 10 + count - start
+            moment.set("2026-11-14 \(hour):01", awakeSince: "2026-11-14 \(hour):00")
+        }
+        XCTAssertEqual(try look(at: "2026-11-14 10:00").state, .ok)
+        XCTAssertEqual(runner.calls.count, start + 3)
+    }
+
+    // MARK: - Another machine
+
+    func testAMachineAskedAcrossASleepIsNotTakenToHaveItsClockOff() throws {
+        let moment = moment
+        let facts = "Darwin\n501\n/Users/example\n\(Int(TestClock.date("2026-11-14 08:00").timeIntervalSince1970))\n\n\n\n"
+        let shell = SleepingShell(moment: { moment.set("2026-11-14 08:00") }, answers: [.success(Self.reply(facts))])
+        watch = makeWatch { _ in RemoteShell(runner: shell, executable: "/usr/bin/ssh", arguments: []) }
+
+        let report = try look(at: "2026-11-13 23:00", job: Self.remoteJob)
+
+        // It was reached and could be relied on: its job is judged.
+        XCTAssertEqual(report.state, .waiting, report.reason)
+    }
+
+    func testAMachineLostToASleepIsAskedAgainAfterTheWake() throws {
+        let moment = moment
+        let facts = "Darwin\n501\n/Users/example\n\(Int(TestClock.date("2026-11-14 08:00").timeIntervalSince1970))\n\n\n\n"
+        let shell = SleepingShell(
+            moment: { moment.set("2026-11-14 08:00", awakeSince: "2026-11-14 07:59") },
+            answers: [.success(CommandResult(exitCode: 255, errorOutput: "ssh: connection lost\n")), .success(Self.reply(facts))]
+        )
+        watch = makeWatch { _ in RemoteShell(runner: shell, executable: "/usr/bin/ssh", arguments: []) }
+
+        let report = try look(at: "2026-11-13 23:00", job: Self.remoteJob)
+
+        // It was reached and could be relied on: its job is judged.
+        XCTAssertEqual(report.state, .waiting, report.reason)
+    }
+
+    // MARK: - Helpers
+
+    private static let remoteJob = """
+        { id: 'far', host: 'studio', schedule: { every: '1h' }, checks: [ { type: 'command', run: ['/usr/bin/true'] } ] }
+        """
+
+    /// Answers scripts in turn, the last answer for all that follow; this Mac sleeps during the first.
+    private final class SleepingShell: CommandRunner, @unchecked Sendable {
+        private let lock = NSLock()
+        private let moment: @Sendable () -> Void
+        private var answers: [Result<CommandResult, CommandError>]
+        private var hasSlept = false
+
+        init(moment: @escaping @Sendable () -> Void, answers: [Result<CommandResult, CommandError>]) {
+            self.moment = moment
+            self.answers = answers
+        }
+
+        func run(_ executable: String, arguments: [String], input: Data?, timeout: TimeInterval) throws(CommandError) -> CommandResult {
+            let answer = lock.withLock {
+                if !hasSlept {
+                    hasSlept = true
+                    moment()
+                }
+                return answers.count > 1 ? answers.removeFirst() : answers[0]
+            }
+            return try answer.get()
+        }
+    }
+
+    private static func reply(_ output: String) -> CommandResult {
+        CommandResult(exitCode: 0, output: "aikana:begin\n" + output, errorOutput: "aikana:ok\n")
+    }
+
+    private static func printed(runs: Int) -> String {
+        LaunchdFixture.agentExit3.text
+            .replacingOccurrences(of: "runs = 1", with: "runs = \(runs)")
+            .replacingOccurrences(of: "last exit code = 3", with: "last exit code = 0")
+    }
+
+    private func makeWatch(remoteShell: @escaping @Sendable (String) -> RemoteShell) -> JobWatch {
+        let moment = moment
+        return JobWatch(
+            collector: LaunchdCollector(runner: runner, locations: [LaunchdSearchLocation(directory: agents, domain: .user(id: 501))]),
+            host: host,
+            uptime: { moment.uptime },
+            remoteShell: remoteShell
+        )
+    }
+
+    /// The Mac sleeps from 23:00 to 07:59, after the scheduler counted the runs and before the look goes on.
+    /// From then on the scheduler counts this many runs.
+    private func sleepDuringTheFirstCommand(runsAfterwards runs: Int) {
+        let (runner, moment, target) = (runner!, moment, target)
+        let first = runner.calls.count + 1
+        runner.whileRunning { count in
+            if count == first {
+                moment.set("2026-11-14 08:00", awakeSince: "2026-11-14 07:59")
+            } else {
+                runner.answer(target, output: Self.printed(runs: runs))
+            }
+        }
+    }
+
+    @discardableResult
+    private func look(at time: String, job: String = WatchTestCase.failingAgentJob) throws -> JobReport {
+        moment.set(time)
+        let config = try ConfigFixture.load(Self.configText(jobs: job, hosts: "{ id: 'studio', ssh: 'studio-mac' }"))
+        let moment = moment
+        return try XCTUnwrap(watch.look(at: config, history: &history, clock: { moment.now }, calendar: calendar).first)
+    }
+}
