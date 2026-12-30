@@ -2,7 +2,7 @@
 
 The project uses semantic versioning. Before 1.0.0, a minor version may change the command line interface, the config format or the status JSON format.
 
-## Unreleased
+## v0.3.1
 
 - New builds fetch the update feed from the repository's new address under the `jnersn` account. Builds that already exist keep their old feed address.
 - Debug builds of the app keep their own history, so running one no longer uses up the installed app's notifications or overwrites what it has seen.
