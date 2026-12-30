@@ -11,6 +11,7 @@ The project uses semantic versioning. Before 1.0.0, a minor version may change t
 - A run that a machine slept through is no longer called missed right after the wake when Aikana had looked in vain meanwhile. It gets its grace from the wake, as it does otherwise.
 - A run that starts while Aikana is in the middle of a look, or that is made up for when the Mac slept in the middle of one, is no longer called missed later. A machine asked right before such a sleep is no longer reported to have its clock off.
 - `generated_at` in `aikana status --json` is the time after the last job was looked at, not the time the look began, so no time in the document is later than it.
+- A job judged by its checks alone that has failed no longer shows as waiting again after every wake. It stays failed until its checks pass.
 
 ## v0.3.0
 

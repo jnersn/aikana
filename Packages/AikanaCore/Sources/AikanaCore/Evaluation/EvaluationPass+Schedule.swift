@@ -145,4 +145,37 @@ extension EvaluationPass {
         record.intervalFrom = from
         return from
     }
+
+    /// The last verdict that says something about the job, for one that could not be looked at since.
+    private var lastVerdict: JobState? {
+        previous.flatMap { $0.state.isUnreadable ? $0.stateBeforeUnreadable : $0.state }
+    }
+
+    /// ``graceStart(for:)`` for a job judged by its checks alone.
+    mutating func graceStartByChecks(for due: Date) -> Date {
+        if record.openRun != due, lastVerdict != .failed, let woke = evidence.awakeSince, woke > due, woke <= now {
+            // Not settled yet. A record from before this was settled for such jobs counted the grace from the latest
+            // wake, also at looks after the scheduled time. A grace that is under way is not cut short.
+            record.openRun = due
+            record.openRunGraceFrom = woke
+        }
+        return graceStart(for: due)
+    }
+
+    /// ``intervalStart()`` for a job judged by its checks alone. Its runs are not seen, only that its checks pass, so when they
+    /// passed until a sleep it has a whole interval from the wake. When they did not, it has what was left of its
+    /// time before the sleep, which for a failed job is nothing.
+    mutating func intervalStartByChecks() -> Date {
+        if let woke = evidence.awakeSince, woke <= now {
+            let hasSlept = lastRead.map { woke > $0 } ?? false
+            // A record from before this moment was kept for such jobs counted the time from the latest wake.
+            let isUnsettled = record.intervalFrom == nil && lastVerdict != .failed
+            if isUnsettled || (hasSlept && lastVerdict == .ok) {
+                let from = max(woke, record.watchingSince)
+                record.intervalFrom = from
+                return from
+            }
+        }
+        return intervalStart()
+    }
 }
