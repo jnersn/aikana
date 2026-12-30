@@ -155,6 +155,18 @@ final class WatchModel {
         ]
     }
 
+    /// Whether the model looks by itself.
+    var isWatching: Bool {
+        !tasks.isEmpty
+    }
+
+    /// Starts as `start(wakes:)` does, but not in an app that was launched to host tests: that one must not look
+    /// at the user's jobs or write the user's history.
+    func start(unlessHostingTests hostingTests: Bool, wakes: @autoclosure () -> AsyncStream<Void>) {
+        guard !hostingTests else { return }
+        start(wakes: wakes())
+    }
+
     /// The end of a log of the job with this id, read on the machine the job runs on.
     func logText(at path: String, ofJobWithID id: String) async -> LogText {
         guard let host = host(ofJobWithID: id) else { return .missing }
