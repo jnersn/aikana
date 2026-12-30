@@ -4,7 +4,8 @@ import Foundation
 ///
 /// The checks ask "since the last expected run", and which run that is depends on the evaluation. So the job is
 /// evaluated once without its checks to learn that, the checks are run, and it is evaluated again with what
-/// they found. Both evaluations start from the same record; only the second is kept.
+/// they found. When that shows a run some checks were still waiting for, those are run too, and the job is evaluated
+/// once more. Every evaluation starts from the same record; only the last is kept.
 public enum JobAssessor {
     public struct Assessment: Sendable, Equatable {
         public var evaluation: JobEvaluation
@@ -34,25 +35,37 @@ public enum JobAssessor {
         guard !job.checks.isEmpty, checksApply(first, evidence) else {
             return Assessment(evaluation: first, outcomes: [])
         }
-        let context = CheckContext(
-            now: now,
-            since: first.checksSince,
-            outputSince: first.outputSince,
-            // A job on an interval has no scheduled time for a log line to be newer than.
-            logProvesRun: first.expectedRun != nil,
-            // For a job with a scheduler, a run that has not been seen yet is waited for or missed.
-            runIsOpen: evidence.source != nil && [.waiting, .missed].contains(first.state),
-            runBefore: first.runBeforeExpected,
-            commandsFreshFrom: first.checksFreshFrom,
-            defaultLogPaths: defaultLogPaths,
-            calendar: calendar
-        )
-        var (outcomes, state) = CheckRunner.run(job.checks, on: host, context: context, state: previous?.checkState)
+        func context(for evaluation: JobEvaluation) -> CheckContext {
+            CheckContext(
+                now: now,
+                since: evaluation.checksSince,
+                outputSince: evaluation.outputSince,
+                // A job on an interval has no scheduled time for a log line to be newer than.
+                logProvesRun: evaluation.expectedRun != nil,
+                // For a job with a scheduler, a run that has not been seen yet is waited for or missed.
+                runIsOpen: evidence.source != nil && [.waiting, .missed].contains(evaluation.state),
+                runBefore: evaluation.runBeforeExpected,
+                commandsFreshFrom: evaluation.checksFreshFrom,
+                defaultLogPaths: defaultLogPaths,
+                calendar: calendar
+            )
+        }
+        var (outcomes, state) = CheckRunner.run(job.checks, on: host, context: context(for: first), state: previous?.checkState)
         evidence.checks = outcomes
         var evaluation = JobEvaluator.evaluate(job: job, evidence: evidence, previous: previous, now: now, calendar: calendar)
         // With the checks' results the evaluation may date the same run differently, for instance by the time
         // of the file that proves it. What was noted for the run is kept under the date it will be asked by.
         state.move(from: first.outputSince, to: evaluation.outputSince)
+        let proven = context(for: evaluation)
+        if !proven.runIsOpen, checksProvedTheRun(evaluation, unlike: first), outcomes.contains(where: \.isSkipped) {
+            // A check has just shown that the run happened. The commands that were waiting for it are run now: a
+            // verdict without them could call a job fine that they are about to fail.
+            (outcomes, state) = CheckRunner.runSkipped(of: job.checks, in: outcomes, on: host, context: proven, state: state)
+            evidence.checks = outcomes
+            let before = evaluation.outputSince
+            evaluation = JobEvaluator.evaluate(job: job, evidence: evidence, previous: previous, now: now, calendar: calendar)
+            state.move(from: before, to: evaluation.outputSince)
+        }
         evaluation.record.checkState = state
         return Assessment(evaluation: evaluation, outcomes: outcomes)
     }
@@ -78,6 +91,13 @@ public enum JobAssessor {
     }
 
     // swiftlint:enable function_parameter_count
+
+    /// Whether the checks showed a run that was not known without them, and no scheduled time is left open. The state
+    /// does not tell: a check that fails, or an old exit code, makes a job failed without any new run.
+    private static func checksProvedTheRun(_ evaluation: JobEvaluation, unlike first: JobEvaluation) -> Bool {
+        guard evaluation.record.openRun == nil, let run = evaluation.record.lastRun else { return false }
+        return first.record.lastRun.map { run > $0 } ?? true
+    }
 
     /// Whether there is any point in running the checks now.
     private static func checksApply(_ evaluation: JobEvaluation, _ evidence: Evidence) -> Bool {
@@ -127,6 +147,14 @@ extension Check {
 }
 
 extension CheckOutcome {
+    /// Whether the check was left for later.
+    var isSkipped: Bool {
+        if case .skipped = result {
+            return true
+        }
+        return false
+    }
+
     /// The result in one line: "passed", "failed: …" or "could not be carried out: …".
     public var summary: String {
         switch result {

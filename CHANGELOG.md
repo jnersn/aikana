@@ -9,6 +9,7 @@ The project uses semantic versioning. Before 1.0.0, a minor version may change t
 - New logo colours: the app icon is a white mark on an apricot gradient in place of cream on navy, and the mark is larger and casts a small shadow.
 - A run missed on a machine that may be offline is no longer hidden when the machine first comes back with its clock off or an answer Aikana does not understand.
 - A run that a machine slept through is no longer called missed right after the wake when Aikana had looked in vain meanwhile. It gets its grace from the wake, as it does otherwise.
+- When a file or a log line shows that a missed run did happen, the job's `command` checks are run at once. Before, the job could be reported as fine again and then as failed a minute later.
 - A run that starts while Aikana is in the middle of a look, or that is made up for when the Mac slept in the middle of one, is no longer called missed later. A machine asked right before such a sleep is no longer reported to have its clock off.
 - `generated_at` in `aikana status --json` is the time after the last job was looked at, not the time the look began, so no time in the document is later than it.
 - A job judged by its checks alone that has failed no longer shows as waiting again after every wake. It stays failed until its checks pass.
