@@ -40,6 +40,9 @@ struct EvaluationPass {
     let now: Date
     let calendar: Calendar
     var record: JobRecord
+    /// When the job was last read before now; `nil` for a job seen for the first time. Looks that did not reach
+    /// the machine or could not read the job do not count: they do not show that the machine was awake.
+    let lastRead: Date?
     /// The scheduled time the verdict is about, and the one after now. Set once they are known.
     var expectedRun: Date?
     var nextRun: Date?
@@ -56,7 +59,10 @@ struct EvaluationPass {
         self.previous = previous
         self.now = now
         self.calendar = calendar
+        // A record from before `lastReadAt` was kept still says since when the machine is away.
+        lastRead = previous.map { $0.lastReadAt ?? $0.offlineSince ?? $0.lastEvaluatedAt }
         record = previous ?? JobRecord(watchingSince: now)
+        record.lastReadAt = lastRead ?? now
     }
 
     mutating func run() -> JobEvaluation {
@@ -67,9 +73,11 @@ struct EvaluationPass {
         case let .unknown(reason):
             return finishUnreadable(reason)
         case .missing:
+            record.lastReadAt = now
             record.unavailableSince = record.unavailableSince ?? now
             return finish(.failed, "the scheduler does not know this job and it has no definition, so it will not run")
         case .notLoaded:
+            record.lastReadAt = now
             record.unavailableSince = record.unavailableSince ?? now
             return finish(.failed, "the scheduler has not loaded this job, so it will not run")
         case .available, nil:
@@ -83,6 +91,7 @@ struct EvaluationPass {
         guard let timetable = currentTimetable() else {
             return finishUnreadable("its timetable could not be read")
         }
+        record.lastReadAt = now
         noteRuns(timetable)
         if evidence.source == nil {
             return decideFromChecksAlone(timetable)
@@ -150,9 +159,9 @@ struct EvaluationPass {
         let awakeSince = evidence.awakeSince.map { min($0, now) }
         if timetable.calendarRules.isEmpty {
             // On an interval, the time off does not count: the stretch a run is due in starts that much later.
-            // What lies between the last look and a wake after it is added where the interval is worked out.
-            let end = awakeSince.map { min($0, previous?.lastEvaluatedAt ?? now) } ?? now
-            let off = max(0, end.timeIntervalSince(offlineSince))
+            // When it is known since when the machine is awake, that is added where the interval is worked out.
+            guard awakeSince == nil else { return }
+            let off = max(0, now.timeIntervalSince(offlineSince))
             record.intervalFrom = min((record.intervalFrom ?? record.watchingSince).addingTimeInterval(off), now)
             return
         }

@@ -48,7 +48,7 @@ extension EvaluationPass {
             return settled
         }
         var from = due
-        let lookedSinceDue = previous.map { $0.lastEvaluatedAt >= due } ?? false
+        let lookedSinceDue = lastRead.map { $0 >= due } ?? false
         if !lookedSinceDue, let woke = evidence.awakeSince, woke > due, woke <= now {
             from = woke
         }
@@ -118,9 +118,9 @@ extension EvaluationPass {
     /// It never moves for any other reason, so a job that is overdue stays overdue through a wake.
     mutating func intervalStart() -> Date {
         var from = record.intervalFrom ?? record.watchingSince
-        if let woke = evidence.awakeSince, let lastLook = previous?.lastEvaluatedAt, woke > lastLook, woke <= now {
-            // Nobody looked between the last evaluation and the wake: that stretch is the sleep.
-            from = from.addingTimeInterval(woke.timeIntervalSince(lastLook))
+        if let woke = evidence.awakeSince, let lastRead, woke > lastRead, woke <= now {
+            // No look read the job between then and the wake: that stretch is taken to be the sleep.
+            from = from.addingTimeInterval(woke.timeIntervalSince(lastRead))
         }
         if let lastRun = record.lastRun, lastRun > from {
             from = lastRun

@@ -36,6 +36,7 @@ final class HistoryTests: XCTestCase {
             reason: "there is no sign of the run that was due at 2026-11-14 02:00",
             stateSince: TestClock.date("2026-11-14 02:31"),
             lastEvaluatedAt: TestClock.date("2026-11-14 02:32"),
+            lastReadAt: TestClock.date("2026-11-14 00:59"),
             transitions: [JobRecord.Transition(date: TestClock.date("2026-11-14 02:31"), state: .missed, reason: "no sign")]
         )
         let history = History(jobs: ["nightly": record, "empty": JobRecord(watchingSince: TestClock.date("2026-11-14 00:00"))])

@@ -111,6 +111,46 @@ final class JobEvaluatorSleepTests: XCTestCase {
         XCTAssertEqual(job.evaluate(at: "2026-11-14 08:31", Scenario.loaded(runs: 0, exit: .neverExited, awakeSince: started, bootedAt: started)).state, .missed)
     }
 
+    // MARK: - Looks that could not read the job
+
+    private let unreadable = Evidence(source: SourceEvidence(availability: .unknown(reason: "launchctl did not answer")))
+
+    /// The first look after the wake could not read the job. The second one can, and the time was still slept through.
+    func testALookThatCouldNotReadTheJobAfterWakingDoesNotTakeItsGraceAway() {
+        let job = Scenario.watchedSinceYesterday()
+        XCTAssertEqual(job.evaluate(at: "2026-11-14 07:00:20", unreadable).state, .unknown)
+
+        let woke = "2026-11-14 07:00"
+        let evaluation = job.evaluate(at: "2026-11-14 07:01:20", Scenario.loaded(runs: 3, awakeSince: woke))
+        XCTAssertEqual(evaluation.state, .waiting)
+        XCTAssertEqual(evaluation.reason, "the run due at 2026-11-14 02:00 has not been seen yet; it has until 2026-11-14 07:30")
+        XCTAssertEqual(job.evaluate(at: "2026-11-14 07:31", Scenario.loaded(runs: 3, awakeSince: woke)).state, .missed)
+    }
+
+    func testALookThatCouldNotReadAnIntervalJobAfterWakingDoesNotMakeItsSleepCount() {
+        let hourly = Timetable(interval: 3600)
+        let job = Scenario()
+        job.evaluate(at: "2026-11-13 22:00", Scenario.loaded(runs: 5, timetable: hourly))
+        job.evaluate(at: "2026-11-13 23:00", Scenario.loaded(runs: 6, timetable: hourly))
+        job.evaluate(at: "2026-11-14 07:00:20", unreadable)
+
+        let woke = "2026-11-14 07:00"
+        XCTAssertEqual(job.evaluate(at: "2026-11-14 07:01", Scenario.loaded(runs: 6, timetable: hourly, awakeSince: woke)).state, .ok)
+        XCTAssertEqual(job.evaluate(at: "2026-11-14 08:30", Scenario.loaded(runs: 6, timetable: hourly, awakeSince: woke)).state, .ok)
+        XCTAssertEqual(job.evaluate(at: "2026-11-14 08:31", Scenario.loaded(runs: 6, timetable: hourly, awakeSince: woke)).state, .missed)
+    }
+
+    /// A check that could not be carried out also makes the job `unknown`, but its scheduler was read. The
+    /// machine was then seen awake at the scheduled time, and sleeping later does not excuse the job.
+    func testALookThatReadTheJobButNotItsCheckStillCounts() {
+        let job = Scenario.watchedSinceYesterday()
+        let couldNotRun = [CheckOutcome(result: .couldNotRun("the folder cannot be read"))]
+        XCTAssertEqual(job.evaluate(at: "2026-11-14 01:59", Scenario.loaded(runs: 3, checks: couldNotRun)).state, .unknown)
+        XCTAssertEqual(job.evaluate(at: "2026-11-14 02:09", Scenario.loaded(runs: 3, checks: couldNotRun)).state, .waiting)
+
+        XCTAssertEqual(job.evaluate(at: "2026-11-14 07:01", Scenario.loaded(runs: 3, awakeSince: "2026-11-14 07:00")).state, .missed)
+    }
+
     // MARK: - Restart and reload
 
     func testRestartWhereTheRunCountComesBackTheSame() {
