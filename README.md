@@ -59,7 +59,7 @@ The format has a version, `schema`. Removing or renaming a field, or changing wh
 |---|---|
 | `schema` | `1` |
 | `aikana_version` | the version that wrote it |
-| `generated_at` | when the look was made |
+| `generated_at` | when the document was made, after every job was looked at |
 | `config_path`, `history_path` | the files used |
 | `overall` | `fine`, `needs_attention` or `failure`, as the menu bar icon shows it. A config or history that cannot be used is `needs_attention`. |
 | `problem` | `null`, or why no job could be looked at: `kind` (`config` or `history`), `path`, `messages` (one line each, for a person). `jobs` is then empty. |

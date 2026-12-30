@@ -16,6 +16,7 @@ final class FakeHost: HostAccess, @unchecked Sendable {
     private var unreadable: Set<String> = []
     private var commandAnswer: Result<CommandResult, CommandError> = .success(CommandResult(exitCode: 0))
     private var recordedCommands: [[String]] = []
+    private var hook: (@Sendable () -> Void)?
     private var recordedReads: [String] = []
     private var nextIdentity: UInt64 = 100
 
@@ -51,6 +52,11 @@ final class FakeHost: HostAccess, @unchecked Sendable {
         lock.withLock { _ = unreadable.insert(path) }
     }
 
+    /// Called once, while the next command runs.
+    func duringNextCommand(_ hook: @escaping @Sendable () -> Void) {
+        lock.withLock { self.hook = hook }
+    }
+
     func answerCommands(with result: Result<CommandResult, CommandError>) {
         lock.withLock { commandAnswer = result }
     }
@@ -83,10 +89,12 @@ final class FakeHost: HostAccess, @unchecked Sendable {
     }
 
     func run(_ arguments: [String], timeout: TimeInterval) throws(CommandError) -> CommandResult {
-        let answer = lock.withLock {
+        let (answer, hook) = lock.withLock {
+            defer { self.hook = nil }
             recordedCommands.append(arguments)
-            return commandAnswer
+            return (commandAnswer, self.hook)
         }
+        hook?()
         return try answer.get()
     }
 

@@ -92,16 +92,20 @@ public struct JobWatch: Sendable {
         DispatchQueue.concurrentPerform(iterations: hosts.count) { index in
             var machine = connect(to: hosts[index], clock: clock, calendar: calendar)
             for job in config.jobs where job.hostID == machine.host.id {
-                var result = look(at: job, on: machine, previous: remembered.jobs[job.id], clock: clock)
+                var previous = remembered.jobs[job.id]
+                var result = look(at: job, on: machine, previous: previous, clock: clock)
                 var attempts = 1
                 while attempts < Self.attemptsPerJob, hasSlept(since: machine) {
                     // Part of what was found is from before the sleep and part from after it, and when the machine
                     // woke is out of date. Neither can be judged with the other, so all of it is asked again.
+                    // What the scheduler said before the sleep still tells which runs were before it.
+                    previous = result.observed ?? previous
+                    let began = result.began
                     machine = connect(to: machine.host, clock: clock, calendar: calendar)
-                    result = look(at: job, on: machine, previous: remembered.jobs[job.id], clock: clock)
+                    result = look(at: job, on: machine, previous: previous, awakeBeforeSleep: began, clock: clock)
                     attempts += 1
                 }
-                found.set(job.id, result)
+                found.set(job.id, (result.report, result.record))
             }
         }
         let results = found.all
@@ -218,14 +222,27 @@ public struct JobWatch: Sendable {
 
     // MARK: - One job
 
-    private func look(at job: Job, on machine: Machine, previous: JobRecord?, clock: () -> Date) -> (JobReport, JobRecord?) {
-        var evidence = Evidence(
-            hostReachable: machine.offline == nil,
-            hostProblem: machine.offline ?? machine.problem,
-            hostMayBeOffline: machine.host.mayBeOffline,
-            awakeSince: machine.uptime.awakeSince,
-            bootedAt: machine.uptime.bootedAt
-        )
+    /// What one attempt at a job came to.
+    private struct Attempt {
+        var report: JobReport
+        /// What to remember. `nil` for a job that is not judged.
+        var record: JobRecord?
+        var began: Date
+        /// When this Mac slept after the job's state was read, during the checks: what that state showed. `nil` when
+        /// it did not sleep, or may have slept before the state and its time had both been read.
+        var observed: JobRecord?
+    }
+
+    private func look(
+        at job: Job,
+        on machine: Machine,
+        previous: JobRecord?,
+        awakeBeforeSleep: Date? = nil,
+        clock: () -> Date
+    ) -> Attempt {
+        let began = clock()
+        var evidence = Self.evidence(of: machine)
+        evidence.awakeBeforeSleep = awakeBeforeSleep
         var report = JobReport(job: job, state: .unknown, reason: "", schedule: job.schedule?.summary ?? "")
         report.hostMayBeOffline = machine.host.mayBeOffline
         var logPaths: [String] = []
@@ -234,7 +251,7 @@ public struct JobWatch: Sendable {
             report.source = "launchd \(label)"
             if let access = machine.access {
                 guard let collector = machine.collector else {
-                    return (Self.notJudged(job, "\(machine.host.id) is not a Mac, so it has no launchd jobs"), nil)
+                    return Attempt(report: Self.notJudged(job, "\(machine.host.id) is not a Mac, so it has no launchd jobs"), began: began)
                 }
                 let observation = collector.observe(label: label)
                 logPaths = observation.logPaths
@@ -246,10 +263,14 @@ public struct JobWatch: Sendable {
                 }
             }
         case .systemd, .cron:
-            return (Self.notJudged(job, "of the schedulers, only launchd is read so far"), nil)
+            return Attempt(report: Self.notJudged(job, "of the schedulers, only launchd is read so far"), began: began)
         case nil:
             break
         }
+        // Read after the job's state. A time from before it would date a run that started in between too early,
+        // and the scheduled time that run was for would look like one that nobody ran.
+        let now = clock()
+        let isFromOneStretch = !hasSlept(since: machine)
         let assessment = JobAssessor.assess(
             job: job,
             evidence: evidence,
@@ -257,9 +278,7 @@ public struct JobWatch: Sendable {
             host: machine.access ?? host,
             defaultLogPaths: logPaths,
             previous: previous,
-            // Read after the job's state. A time from before it would date a run that started in between too early,
-            // and the scheduled time that run was for would look like one that nobody ran.
-            now: clock(),
+            now: now,
             calendar: machine.calendar
         )
         Self.take(assessment.evaluation, into: &report)
@@ -268,11 +287,30 @@ public struct JobWatch: Sendable {
         var record = assessment.evaluation.record
         record.runs = RunLog.note(assessment.evaluation, in: record.runs ?? [])
         report.runs = record.runs ?? []
-        return (report, record)
+        var attempt = Attempt(report: report, record: record, began: began)
+        if let previous, isFromOneStretch, hasSlept(since: machine) {
+            attempt.observed = JobAssessor.observe(job: job, evidence: evidence, previous: previous, now: now, calendar: machine.calendar)
+        }
+        return attempt
+    }
+}
+
+// MARK: - Parts of a report
+
+private extension JobWatch {
+    /// What is known about a job from its machine alone.
+    private static func evidence(of machine: Machine) -> Evidence {
+        Evidence(
+            hostReachable: machine.offline == nil,
+            hostProblem: machine.offline ?? machine.problem,
+            hostMayBeOffline: machine.host.mayBeOffline,
+            awakeSince: machine.uptime.awakeSince,
+            bootedAt: machine.uptime.bootedAt
+        )
     }
 
     /// Puts the verdict and the times it rests on into the report.
-    private static func take(_ evaluation: JobEvaluation, into report: inout JobReport) {
+    static func take(_ evaluation: JobEvaluation, into report: inout JobReport) {
         report.state = evaluation.state
         report.reason = evaluation.reason
         report.lastRun = evaluation.record.lastRun
@@ -287,13 +325,13 @@ public struct JobWatch: Sendable {
 
     /// When the newest of some log files was last written. Files that are missing or cannot be looked at are
     /// skipped; `nil` when none could be.
-    private static func latestModification(of paths: [String], on host: any HostAccess) -> Date? {
+    static func latestModification(of paths: [String], on host: any HostAccess) -> Date? {
         paths.compactMap { path in
             (try? host.file(at: path))?.modified
         }.max()
     }
 
-    private static func notJudged(_ job: Job, _ why: String) -> JobReport {
+    static func notJudged(_ job: Job, _ why: String) -> JobReport {
         JobReport(
             job: job,
             state: .unknown,
@@ -303,7 +341,7 @@ public struct JobWatch: Sendable {
         )
     }
 
-    private static func unique(_ paths: [String]) -> [String] {
+    static func unique(_ paths: [String]) -> [String] {
         paths.reduce(into: []) { unique, path in
             if !unique.contains(path) {
                 unique.append(path)

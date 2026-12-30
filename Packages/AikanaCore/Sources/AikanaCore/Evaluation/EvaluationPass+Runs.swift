@@ -55,6 +55,18 @@ extension EvaluationPass {
             return now
         }
         let woke = evidence.awakeSince.flatMap { $0 > since && $0 <= now ? $0 : nil }
+        if let woke, let awake = evidence.awakeBeforeSleep, awake > since, awake < woke {
+            // Runs are counted off against what was scheduled before the sleep first. Those times had their run
+            // then, and it must not stand in for one that was slept through.
+            let before = timetable.calendarOccurrenceCount(after: since, through: awake, calendar: calendar, limit: started + 1)
+            if before > 0, started <= before {
+                let latest = timetable.lastCalendarOccurrence(onOrBefore: awake, calendar: calendar)
+                return started == before ? max(since, latest ?? since) : since
+            }
+            if before > 0 {
+                return creditedRun(started: started - before, since: awake, timetable: timetable)
+            }
+        }
         let earliest = woke ?? since
         let sleptThroughOne = woke != nil
             && (timetable.nextCalendarOccurrence(after: since, calendar: calendar).map { $0 <= earliest } ?? false)

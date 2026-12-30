@@ -204,4 +204,28 @@ final class JobEvaluatorSleepTests: XCTestCase {
         XCTAssertEqual(evaluation.state, .unknown)
         XCTAssertEqual(evaluation.reason, "its timetable could not be read")
     }
+
+    /// The count was read by a look that a sleep cut in two. Runs belong to the times before the sleep first.
+    func testRunsAreCountedOffAgainstWhatWasScheduledBeforeTheSleepFirst() {
+        // Daily at 02:00. Awake over Friday's time, asleep over Saturday's.
+        for (runs, state, lastRun) in [(5, JobState.waiting, nil), (6, .waiting, "2026-11-13 02:00"), (7, .ok, "2026-11-14 07:59")] {
+            let job = Scenario()
+            job.evaluate(at: "2026-11-13 01:50", Scenario.loaded(runs: 5, awakeSince: "2026-11-12 08:00"))
+            var evidence = Scenario.loaded(runs: runs, awakeSince: "2026-11-14 07:59")
+            evidence.awakeBeforeSleep = TestClock.date("2026-11-13 02:01")
+
+            XCTAssertEqual(job.evaluate(at: "2026-11-14 08:00", evidence).state, state, "\(runs) runs")
+            XCTAssertEqual(job.record?.lastRun, lastRun.map { TestClock.date($0) }, "\(runs) runs")
+        }
+    }
+
+    /// Nothing was scheduled before the sleep, so the run is the one made up for after it.
+    func testARunIsForTheTimeSleptThroughWhenNothingWasScheduledBeforeTheSleep() {
+        let job = Scenario()
+        job.evaluate(at: "2026-11-13 22:59", Scenario.loaded(runs: 5, awakeSince: "2026-11-13 08:00"))
+        var evidence = Scenario.loaded(runs: 6, awakeSince: "2026-11-14 07:59")
+        evidence.awakeBeforeSleep = TestClock.date("2026-11-13 23:00")
+
+        XCTAssertEqual(job.evaluate(at: "2026-11-14 08:00", evidence).state, .ok)
+    }
 }

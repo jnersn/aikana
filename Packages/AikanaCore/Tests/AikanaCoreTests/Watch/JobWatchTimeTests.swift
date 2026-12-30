@@ -59,6 +59,62 @@ final class JobWatchTimeTests: WatchTestCase {
         XCTAssertEqual(try look(at: "2026-11-14 09:00").state, .ok)
     }
 
+    /// The run of Friday was counted, then the Mac slept through Saturday's time, and no run made up for that one.
+    /// Friday's run must not be taken for it, wherever in the look the sleep came.
+    func testARunSeenBeforeASleepInTheMiddleOfALookDoesNotStandInForTheOneSleptThrough() throws {
+        for sleepsDuringChecks in [false, true] {
+            history = History()
+            moment.set("2026-11-13 01:00", awakeSince: "2026-11-12 08:00")
+            runner.answer(target, output: Self.printed(runs: 5))
+            let job = sleepsDuringChecks ? Self.jobWithCheck : Self.failingAgentJob
+            try look(at: "2026-11-13 01:59", job: job)
+            runner.answer(target, output: Self.printed(runs: 6))
+            let moment = moment
+            let sleep: @Sendable () -> Void = { moment.set("2026-11-14 08:00", awakeSince: "2026-11-14 07:59") }
+            if sleepsDuringChecks {
+                host.duringNextCommand(sleep)
+            } else {
+                let first = runner.calls.count + 1
+                runner.whileRunning { if $0 == first { sleep() } }
+            }
+
+            XCTAssertEqual(try look(at: "2026-11-13 02:01", job: job).state, .waiting, "during checks: \(sleepsDuringChecks)")
+            runner.whileRunning { _ in }
+
+            XCTAssertEqual(history.jobs["report"]?.lastRun, TestClock.date("2026-11-13 02:00"))
+            XCTAssertEqual(try look(at: "2026-11-14 08:29", job: job).state, .waiting)
+            XCTAssertEqual(try look(at: "2026-11-14 09:00", job: job).state, .missed)
+        }
+    }
+
+    /// A run started by hand and counted before the sleep is not the one that was slept through either.
+    func testARunStartedByHandBeforeASleepInTheMiddleOfALookDoesNotStandIn() throws {
+        try look(at: "2026-11-13 22:58", job: Self.jobWithCheck)
+        runner.answer(target, output: Self.printed(runs: 6))
+        let moment = moment
+        host.duringNextCommand { moment.set("2026-11-14 08:00", awakeSince: "2026-11-14 07:59") }
+
+        XCTAssertEqual(try look(at: "2026-11-13 23:00", job: Self.jobWithCheck).state, .waiting)
+        XCTAssertEqual(try look(at: "2026-11-14 09:00", job: Self.jobWithCheck).state, .missed)
+    }
+
+    /// What was read before the sleep is kept, but not a verdict reached without the checks: a job that failed by
+    /// its check and still does has no news.
+    func testASleepDuringTheChecksIsNoNewsForAJobThatStillFails() throws {
+        host.answerCommands(with: .success(CommandResult(exitCode: 1)))
+        try look(at: "2026-11-13 01:59", job: Self.jobWithCheck)
+        runner.answer(target, output: Self.printed(runs: 6))
+        XCTAssertEqual(try look(at: "2026-11-13 02:01", job: Self.jobWithCheck).state, .failed)
+        let moment = moment
+        host.duringNextCommand { moment.set("2026-11-13 14:00", awakeSince: "2026-11-13 13:59") }
+
+        let report = try look(at: "2026-11-13 12:00", job: Self.jobWithCheck)
+
+        XCTAssertEqual(report.state, .failed)
+        XCTAssertFalse(report.changed)
+        XCTAssertEqual(report.transitions.map(\.state), [.failed])
+    }
+
     func testARunNotMadeUpForYetHasItsGraceFromTheWakeInTheMiddleOfALook() throws {
         try look(at: "2026-11-13 22:59")
         sleepDuringTheFirstCommand(runsAfterwards: 5)
@@ -116,6 +172,10 @@ final class JobWatchTimeTests: WatchTestCase {
     }
 
     // MARK: - Helpers
+
+    private static let jobWithCheck = """
+        { id: 'report', source: { launchd: 'com.example.exit-3' }, checks: [ { type: 'command', run: ['/usr/bin/true'] } ] }
+        """
 
     private static let remoteJob = """
         { id: 'far', host: 'studio', schedule: { every: '1h' }, checks: [ { type: 'command', run: ['/usr/bin/true'] } ] }

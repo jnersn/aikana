@@ -57,6 +57,24 @@ public enum JobAssessor {
         return Assessment(evaluation: evaluation, outcomes: outcomes)
     }
 
+    /// What a look learnt about a job's runs before it was cut off, for the look that takes its place.
+    ///
+    /// The scheduler's answer still holds, so the runs it shows are noted at the time they were seen. A verdict would
+    /// need the checks, which were not finished: that part of the record stays as it was.
+    ///
+    /// - Returns: The record to go on from.
+    public static func observe(job: Job, evidence: Evidence, previous: JobRecord, now: Date, calendar: Calendar) -> JobRecord {
+        var evidence = evidence
+        evidence.checks = []
+        var record = JobEvaluator.evaluate(job: job, evidence: evidence, previous: previous, now: now, calendar: calendar).record
+        record.state = previous.state
+        record.reason = previous.reason
+        record.stateSince = previous.stateSince
+        record.stateBeforeUnreadable = previous.stateBeforeUnreadable
+        record.transitions = previous.transitions
+        return record
+    }
+
     // swiftlint:enable function_parameter_count
 
     /// Whether there is any point in running the checks now.
