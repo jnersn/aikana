@@ -57,6 +57,22 @@ extension EvaluationPass {
         return from
     }
 
+    /// For a look that knows since when the machine is awake but could not read the job: settles what the wake
+    /// means for the job now, by the timetable it had. The next look may read the job and not know of the wake.
+    mutating func settleWake() {
+        guard let woke = evidence.awakeSince, woke <= now, let timetable = record.timetable else { return }
+        if !timetable.calendarRules.isEmpty {
+            // If the run turns out to have happened, the scheduled time is no longer open and this is dropped.
+            if let due = openRun(timetable) {
+                _ = graceStart(for: due)
+            }
+        } else if timetable.interval != nil {
+            _ = intervalStart()
+            // Any sleep until now is left out of the interval. A later look must not leave it out again.
+            record.lastReadAt = now
+        }
+    }
+
     mutating func decideWithNothingOpen(latestDue: Date?) -> JobEvaluation {
         if let problem = verdictOnLastExit() ?? verdictOnChecks() {
             return problem

@@ -71,6 +71,7 @@ struct EvaluationPass {
         }
         switch evidence.source?.availability {
         case let .unknown(reason):
+            settleWake()
             return finishUnreadable(reason)
         case .missing:
             record.lastReadAt = now
