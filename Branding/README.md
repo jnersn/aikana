@@ -4,8 +4,8 @@ Mark: a sun over a horizon with shortening bars beneath it, in white on an apric
 
 | Colour | Hex | Use |
 |---|---|---|
-| Apricot, light | `#EE9560` | Top of the tile's gradient |
-| Apricot, deep | `#B43F26` | Bottom of the tile's gradient |
+| Apricot, light | `#E27C46` | Top of the tile's gradient |
+| Apricot, deep | `#A8381F` | Bottom of the tile's gradient |
 | Apricot, flat | `#DE7743` | Where a gradient does not fit: theme colour, the mark on its own |
 | Espresso | `#3E2822` | Background of the readme banner and the link preview |
 | White | `#FFFFFF` | The mark, and the name on dark or apricot |
