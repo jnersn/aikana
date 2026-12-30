@@ -145,4 +145,22 @@ extension EvaluationPass {
         record.intervalFrom = from
         return from
     }
+
+    /// The same for a job judged by its checks alone. Its runs are not seen, only that its checks pass, so when they
+    /// passed until a sleep it has a whole interval from the wake. When they did not, it has what was left of its
+    /// time before the sleep, which for a failed job is nothing.
+    mutating func intervalStartByChecks() -> Date {
+        let lastVerdict = previous.flatMap { $0.state.isUnreadable ? $0.stateBeforeUnreadable : $0.state }
+        if let woke = evidence.awakeSince, woke <= now {
+            let hasSlept = lastRead.map { woke > $0 } ?? false
+            // A record from before this moment was kept for such jobs counted the time from the latest wake.
+            let isUnsettled = record.intervalFrom == nil && lastVerdict != .failed
+            if isUnsettled || (hasSlept && lastVerdict == .ok) {
+                let from = max(woke, record.watchingSince)
+                record.intervalFrom = from
+                return from
+            }
+        }
+        return intervalStart()
+    }
 }

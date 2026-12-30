@@ -190,18 +190,18 @@ struct EvaluationPass {
 
     /// A job with no scheduler to ask is judged by its checks alone, once its latest run has had its time.
     mutating func decideFromChecksAlone(_ timetable: Timetable) -> JobEvaluation {
-        let awakeSince = evidence.awakeSince ?? .distantPast
+        // Settled once, like the grace of a job with a scheduler: a wake must not make a failed job wait again.
         let deadline: Date
         if let due = timetable.lastCalendarOccurrence(onOrBefore: now, calendar: calendar) {
             expectedRun = due
             runBeforeExpected = timetable.lastCalendarOccurrence(onOrBefore: due.addingTimeInterval(-1), calendar: calendar)
             nextRun = timetable.nextCalendarOccurrence(after: now, calendar: calendar)
-            deadline = max(due, awakeSince).addingTimeInterval(job.grace)
+            deadline = graceStart(for: due).addingTimeInterval(job.grace)
         } else {
             let window = (timetable.interval ?? 0) + job.grace
             hasNoScheduledTimes = true
             intervalWindowStart = now.addingTimeInterval(-window)
-            deadline = max(record.watchingSince, awakeSince).addingTimeInterval(window)
+            deadline = intervalStartByChecks().addingTimeInterval(window)
         }
         checksFreshFrom = deadline
         if now <= deadline, !evidence.checks.allSatisfy({ $0.result == .passed }) {
