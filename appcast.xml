@@ -3,6 +3,15 @@
     <channel>
         <title>Aikana</title>
         <item>
+            <title>0.3.1</title>
+            <pubDate>Wed, 30 Dec 2026 11:59:00 +0200</pubDate>
+            <link>https://github.com/jnersn/aikana</link>
+            <sparkle:version>4</sparkle:version>
+            <sparkle:shortVersionString>0.3.1</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.3</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/jnersn/aikana/releases/download/v0.3.1/Aikana-0.3.1.dmg" length="3240647" type="application/octet-stream" sparkle:edSignature="gLGPyRBx2c+gRBi/uw0FoYH+mkUjtU/wptKVQArH6GOgHSP4cqw3+j6VXQrN/9oMbB68UyTwOTZy7TzY4/7ABA=="/>
+        </item>
+        <item>
             <title>0.3.0</title>
             <pubDate>Sat, 05 Dec 2026 12:46:38 +0200</pubDate>
             <link>https://github.com/nordlate/aikana</link>
