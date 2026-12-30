@@ -42,8 +42,10 @@ public enum JobAssessor {
                 outputSince: evaluation.outputSince,
                 // A job on an interval has no scheduled time for a log line to be newer than.
                 logProvesRun: evaluation.expectedRun != nil,
-                // For a job with a scheduler, a run that has not been seen yet is waited for or missed.
-                runIsOpen: evidence.source != nil && [.waiting, .missed].contains(evaluation.state),
+                // For a job with a scheduler, a run that has not been seen yet is waited for or missed. While the last
+                // run's exit code makes the job failed, only the open scheduled time tells.
+                runIsOpen: evidence.source != nil
+                    && ([.waiting, .missed].contains(evaluation.state) || evaluation.record.openRun != nil),
                 runBefore: evaluation.runBeforeExpected,
                 commandsFreshFrom: evaluation.checksFreshFrom,
                 defaultLogPaths: defaultLogPaths,
@@ -92,10 +94,10 @@ public enum JobAssessor {
 
     // swiftlint:enable function_parameter_count
 
-    /// Whether the checks showed a run that was not known without them, and no scheduled time is left open. The state
-    /// does not tell: a check that fails, or an old exit code, makes a job failed without any new run.
+    /// Whether the checks showed a run that was not known without them. The state does not tell: a check that fails
+    /// makes a job failed without any new run.
     private static func checksProvedTheRun(_ evaluation: JobEvaluation, unlike first: JobEvaluation) -> Bool {
-        guard evaluation.record.openRun == nil, let run = evaluation.record.lastRun else { return false }
+        guard let run = evaluation.record.lastRun else { return false }
         return first.record.lastRun.map { run > $0 } ?? true
     }
 
