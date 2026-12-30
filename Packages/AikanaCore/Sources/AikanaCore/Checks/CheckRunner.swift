@@ -73,6 +73,27 @@ public enum CheckRunner {
         let outcomes = checks.enumerated().map { pass.run($0.element, index: $0.offset) }
         return (outcomes, pass.state)
     }
+
+    /// Runs only the checks that an earlier pass at the same look left for later. The others keep their outcome.
+    ///
+    /// - Parameter state: What the earlier pass came to remember. What this one adds is filled in.
+    static func runSkipped(
+        of checks: [Check],
+        in outcomes: [CheckOutcome],
+        on host: any HostAccess,
+        context: CheckContext,
+        state: CheckState
+    ) -> (outcomes: [CheckOutcome], state: CheckState) {
+        // What was kept for a command is about the run before: this one had not been seen yet.
+        var earlier = state
+        earlier.commands = [:]
+        var pass = CheckPass(host: host, context: context, previous: earlier)
+        pass.state = state
+        let all = zip(checks, outcomes).enumerated().map { index, item in
+            item.1.isSkipped ? pass.run(item.0, index: index) : item.1
+        }
+        return (all, pass.state)
+    }
 }
 
 struct CheckPass {

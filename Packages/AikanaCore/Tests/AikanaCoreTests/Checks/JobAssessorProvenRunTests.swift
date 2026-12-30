@@ -1,0 +1,104 @@
+import AikanaCore
+import XCTest
+
+/// A look at which one check proves the run that the commands were waiting for: they are run at that same look, so
+/// the job is never called fine before all of its checks have judged the run.
+final class JobAssessorProvenRunTests: JobAssessorTestCase {
+    private let verify = Check.command(arguments: ["/usr/bin/verify"], timeout: 30)
+    private let failure = CommandResult(exitCode: 1)
+
+    func testAMissedJobWhoseLateRunFailsItsCommandIsNeverCalledFine() {
+        let checks = [Check.fileAge(path: backup, maxAge: nil), verify]
+        host.answerCommands(with: .success(failure))
+        host.put("/backup/a.tar", modified: "2026-11-13 02:10")
+        XCTAssertEqual(assess(at: "2026-11-14 02:31", checks, Scenario.loaded(runs: nil)).evaluation.state, .missed)
+        XCTAssertEqual(host.commands, [])
+
+        host.put("/backup/a.tar", modified: "2026-11-14 02:40")
+        let assessment = assess(at: "2026-11-14 02:41", checks, Scenario.loaded(runs: nil))
+
+        XCTAssertEqual(assessment.evaluation.state, .failed)
+        XCTAssertEqual(assessment.evaluation.reason, "/usr/bin/verify exited with code 1")
+        XCTAssertEqual(assessment.outcomes.map(\.result), [.passed, .failed("/usr/bin/verify exited with code 1")])
+        XCTAssertEqual(record?.lastRun, TestClock.date("2026-11-14 02:40"))
+        XCTAssertEqual(record?.transitions.suffix(2).map(\.state), [.missed, .failed])
+
+        // The result is kept for the run: the next look does not ask again.
+        XCTAssertEqual(assess(at: "2026-11-14 02:42", checks, Scenario.loaded(runs: nil)).evaluation.state, .failed)
+        XCTAssertEqual(host.commands.count, 1)
+    }
+
+    /// The command comes first in the list, and passes: the job is fine at once, with every check carried out.
+    func testAPassingCommandIsRunAtTheLookThatFindsTheProofWhateverTheOrder() {
+        let checks = [verify, Check.fileAge(path: backup, maxAge: nil)]
+        host.put("/backup/a.tar", modified: "2026-11-14 02:10")
+
+        let assessment = assess(at: "2026-11-14 02:11", checks, Scenario.loaded(runs: nil))
+
+        XCTAssertEqual(assessment.evaluation.state, .ok)
+        XCTAssertEqual(assessment.outcomes.map(\.result), [.passed, .passed])
+        XCTAssertEqual(host.commands, [["/usr/bin/verify"]])
+    }
+
+    func testALineInTheLogThatProvesTheRunHasTheCommandRunToo() {
+        let checks = [Check.logPattern(path: "/tmp/job.log", contains: "done", notContains: nil), verify]
+        host.answerCommands(with: .success(failure))
+        host.put("/tmp/job.log", modified: "2026-11-13 02:10", contents: "done\n")
+        XCTAssertEqual(assess(at: "2026-11-14 01:59", checks, Scenario.loaded(runs: nil)).evaluation.state, .failed)
+        let before = host.commands.count
+        XCTAssertEqual(assess(at: "2026-11-14 02:05", checks, Scenario.loaded(runs: nil)).evaluation.state, .waiting)
+        XCTAssertEqual(host.commands.count, before)
+
+        host.put("/tmp/job.log", modified: "2026-11-14 02:10", contents: "done\ndone\n")
+
+        XCTAssertEqual(assess(at: "2026-11-14 02:11", checks, Scenario.loaded(runs: nil)).evaluation.state, .failed)
+        XCTAssertEqual(host.commands.count, before + 1)
+    }
+
+    func testAnIntervalJobIsJudgedByItsCommandAtTheLookThatFindsTheProof() {
+        let hourly = Timetable(interval: 3600)
+        let checks = [Check.fileAge(path: backup, maxAge: nil), verify]
+        host.answerCommands(with: .success(failure))
+        record = nil
+        XCTAssertEqual(assess(at: "2026-11-14 10:00", checks, Scenario.loaded(runs: nil, timetable: hourly)).evaluation.state, .waiting)
+        XCTAssertEqual(host.commands, [])
+
+        host.put("/backup/a.tar", modified: "2026-11-14 10:30")
+        XCTAssertEqual(assess(at: "2026-11-14 10:31", checks, Scenario.loaded(runs: nil, timetable: hourly)).evaluation.state, .failed)
+        XCTAssertEqual(assess(at: "2026-11-14 10:32", checks, Scenario.loaded(runs: nil, timetable: hourly)).evaluation.state, .failed)
+        XCTAssertEqual(host.commands.count, 1)
+    }
+
+    /// The last run's result is only minutes old, but it says nothing about the run that has just been proven.
+    func testTheResultForTheRunBeforeIsNotTakenForTheProvenOne() {
+        let every5 = Timetable(interval: 300)
+        let checks = [Check.fileAge(path: backup, maxAge: nil), verify]
+        record = nil
+        host.put("/backup/a.tar", modified: "2026-11-14 10:00")
+        XCTAssertEqual(assess(at: "2026-11-14 10:01", checks, Scenario.loaded(runs: nil, timetable: every5), grace: 60).evaluation.state, .ok)
+        XCTAssertEqual(assess(at: "2026-11-14 10:08", checks, Scenario.loaded(runs: nil, timetable: every5), grace: 60).evaluation.state, .missed)
+        XCTAssertEqual(host.commands.count, 1)
+
+        host.answerCommands(with: .success(failure))
+        host.put("/backup/a.tar", modified: "2026-11-14 10:09")
+
+        XCTAssertEqual(assess(at: "2026-11-14 10:10", checks, Scenario.loaded(runs: nil, timetable: every5), grace: 60).evaluation.state, .failed)
+        XCTAssertEqual(host.commands.count, 2)
+    }
+
+    /// The file is from a run before the open one, so the command still waits.
+    func testACommandGoesOnWaitingWhenTheProofIsForAnOlderRun() {
+        let hourly = Timetable(calendarRules: [.init(minute: 0)])
+        let checks = [Check.fileAge(path: backup, maxAge: nil), verify]
+        record = nil
+        assess(at: "2026-11-14 09:30", checks, Scenario.loaded(runs: nil, timetable: hourly))
+        let before = host.commands.count
+        host.put("/backup/a.tar", modified: "2026-11-14 10:05")
+
+        let assessment = assess(at: "2026-11-14 11:10", checks, Scenario.loaded(runs: nil, timetable: hourly))
+
+        XCTAssertEqual(assessment.evaluation.state, .waiting)
+        XCTAssertEqual(assessment.outcomes.last?.result, .skipped("it is run once the job has run"))
+        XCTAssertEqual(host.commands.count, before)
+    }
+}
