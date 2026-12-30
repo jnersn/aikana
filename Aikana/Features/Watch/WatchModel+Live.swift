@@ -8,7 +8,7 @@ extension WatchModel {
         let home = FileManager.default.homeDirectoryForCurrentUser
         let variables = ProcessInfo.processInfo.environment
         let configURL = ConfigLocation.resolve(explicitPath: nil, environment: variables, homeDirectory: home)
-        let historyFile = HistoryFile(environment: variables, homeDirectory: home)
+        let historyFile = historyFile(environment: variables, homeDirectory: home)
         let watch = JobWatch(
             homeDirectory: home,
             userID: getuid(),
@@ -40,6 +40,17 @@ extension WatchModel {
             notifier.activate()
         }
         return model
+    }
+
+    /// The history file this build uses. A Debug build has its own: sharing the installed app's would use up the
+    /// notifications that app has yet to give, and could leave it a history it cannot read.
+    nonisolated static func historyFile(environment: [String: String], homeDirectory: URL) -> HistoryFile {
+        #if DEBUG
+        let defaultPath = "Library/Application Support/Aikana Dev/history.json"
+        #else
+        let defaultPath = HistoryFile.defaultRelativePath
+        #endif
+        return HistoryFile(environment: environment, homeDirectory: homeDirectory, defaultPath: defaultPath)
     }
 
     nonisolated static func readLog(_ path: String, on host: WatchedHost, watch: JobWatch) -> LogText {

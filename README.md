@@ -45,7 +45,7 @@ What you were last told about a job is kept in its record in the history file, s
 
 The footer says whether notifications are on, with a button to turn them on, or to open System Settings when macOS blocks them. The `…` menu at the top right opens the config file (or shows where it should be when there is none), shows the history folder, holds the notification switches, and sets whether Aikana opens at login.
 
-The app uses the same config and history files as `aikana status`, and honours `AIKANA_CONFIG` and `AIKANA_HISTORY`.
+The app uses the same config and history files as `aikana status`, and honours `AIKANA_CONFIG` and `AIKANA_HISTORY`. A Debug build of the app keeps its history in `~/Library/Application Support/Aikana Dev/history.json` instead, so it does not disturb the installed app.
 
 ## Status for other programs
 
@@ -172,7 +172,7 @@ Things worth knowing:
 - **A wake does not undo a miss.** Whether a scheduled time passed during sleep is settled when it is first found open. Waking the Mac later gives a run that was already missed no new grace period.
 - **A run in progress counts.** launchd does not start a job that is still running, so a long run accounts for a scheduled time it runs through.
 - **Nothing is judged in hindsight.** A run that was due before Aikana first saw the job, or before its timetable changed, is not called missed. Evidence that it did happen is still believed.
-- **History** is kept in `~/Library/Application Support/Aikana/history.json` (or the file `AIKANA_HISTORY` names). launchd keeps no history of its own, so this file is what makes "the run count went up since last time" possible. A history file that cannot be read stops Aikana instead of being replaced.
+- **History** is kept in `~/Library/Application Support/Aikana/history.json` (`Aikana Dev/history.json` for a Debug build of the app, or the file `AIKANA_HISTORY` names). launchd keeps no history of its own, so this file is what makes "the run count went up since last time" possible. A history file that cannot be read stops Aikana instead of being replaced.
 
 ### Checks
 
