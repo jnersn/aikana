@@ -13,14 +13,11 @@ public enum JobAssessor {
         public var outcomes: [CheckOutcome]
     }
 
-    // Each parameter is a separate thing the caller has in hand; bundling them would only add a type to unpack.
-    // swiftlint:disable function_parameter_count
-
     /// - Parameters:
     ///   - evidence: What is known about the job, without check outcomes; those are produced here.
     ///   - host: The machine the job runs on.
     ///   - defaultLogPaths: The job's own log files, for a `log-pattern` check that names none.
-    public static func assess(
+    public static func assess( // swiftlint:disable:this function_parameter_count - each is a separate thing the caller has in hand
         job: Job,
         evidence: Evidence,
         host: any HostAccess,
@@ -91,8 +88,6 @@ public enum JobAssessor {
         record.transitions = verdict.transitions
         return record
     }
-
-    // swiftlint:enable function_parameter_count
 
     /// Whether the checks showed a run that was not known without them. The state does not tell: a check that fails
     /// makes a job failed without any new run.

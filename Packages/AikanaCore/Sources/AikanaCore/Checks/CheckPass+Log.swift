@@ -85,7 +85,7 @@ extension CheckPass {
         let data = try host.read(path, range: from..<size)
         // Bytes that are not valid text become replacement characters; one bad byte must not turn every
         // accented letter in the log into something a pattern cannot find.
-        // swiftlint:disable:next optional_data_string_conversion
+        // swiftlint:disable:next optional_data_string_conversion - one bad byte must not make the log unreadable
         return .text(String(decoding: data, as: UTF8.self), modified: file?.modified)
     }
 

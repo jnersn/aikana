@@ -97,7 +97,7 @@ public struct RemoteHost: HostAccess, LaunchdAccess {
     /// machine can be reached at all.
     public static func probe(_ shell: RemoteShell) throws(RemoteShellError) -> RemoteFacts {
         let reply = try shell.run(RemoteCommands.probe, timeout: readTimeout)
-        // swiftlint:disable:next optional_data_string_conversion
+        // swiftlint:disable:next optional_data_string_conversion - bad bytes are no reason to call the reply unusable
         guard reply.status == "ok", let facts = RemoteFacts(probeOutput: String(decoding: reply.output, as: UTF8.self)) else {
             throw .broken("it did not say what kind of machine it is")
         }
@@ -273,7 +273,7 @@ public struct RemoteHost: HostAccess, LaunchdAccess {
 
     /// The NUL-terminated pieces of a script's output.
     private static func records(in output: Data) -> [String] {
-        // swiftlint:disable:next optional_data_string_conversion
+        // swiftlint:disable:next optional_data_string_conversion - a bad byte must not drop a record
         output.split(separator: 0).map { String(decoding: $0, as: UTF8.self) }
     }
 
