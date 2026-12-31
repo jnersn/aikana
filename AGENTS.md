@@ -22,7 +22,7 @@ cd Packages/AikanaCore && swift run aikana --version
 cd Packages/AikanaCore && swift run aikana validate --config Examples/config.example.json5
 cd Packages/AikanaCore && swift run aikana status --config Examples/config.example.json5
 
-# Lint
+# Lint (never with --config: SwiftLint then ignores the configs in the test folders)
 swiftlint lint
 
 # Lint with auto-fix
@@ -31,6 +31,8 @@ swiftlint lint --fix
 # Dead code analysis
 periphery scan
 ```
+
+SwiftLint: `.swiftlint-base.yml` and the `.swiftlint.yml` files in the test folders are shared copies; don't edit them here. Rules for this project go in the root `.swiftlint.yml`. Force unwraps, casts and tries are errors outside tests. Suppress one only on its line and with a reason: `// swiftlint:disable:next force_unwrapping - <reason>`.
 
 ## Architecture
 

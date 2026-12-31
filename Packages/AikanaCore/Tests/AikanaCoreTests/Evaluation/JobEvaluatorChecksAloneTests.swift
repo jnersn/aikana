@@ -3,7 +3,7 @@ import XCTest
 
 /// Jobs with no scheduler to ask, through sleeps: a sleep gives a run its time, and a wake never takes back a failure.
 final class JobEvaluatorChecksAloneTests: XCTestCase {
-    private let daily = Schedule.daily(at: TimeOfDay(hour: 2, minute: 0)!) // swiftlint:disable:this force_unwrapping
+    private let daily = Schedule.daily(at: TimeOfDay(hour: 2, minute: 0)!)
     private let hourly = Schedule.every(3600)
 
     // MARK: - Scheduled times

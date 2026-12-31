@@ -1,31 +1,8 @@
+# The shared rules are in .swiftlint-base.yml, which is the same in several projects and not edited here.
+# Test folders have their own .swiftlint.yml with exceptions for test code.
+parent_config: .swiftlint-base.yml
+
 included:
   - Aikana
   - AikanaTests
-  - Packages/AikanaCore/Sources
-  - Packages/AikanaCore/Tests
-
-excluded:
-  - .build
-  - Packages/AikanaCore/.build
-
-opt_in_rules:
-  - empty_count
-  - explicit_init
-  - first_where
-  - joined_default_parameter
-  - prefer_self_in_static_references
-  - redundant_nil_coalescing
-  - sorted_imports
-
-analyzer_rules:
-  - unused_declaration
-
-disabled_rules:
-  - trailing_whitespace
-  - force_cast
-  - force_try
-  - line_length
-  - identifier_name
-  - todo
-
-reporter: xcode
+  - Packages
