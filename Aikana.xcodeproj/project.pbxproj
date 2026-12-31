@@ -177,6 +177,7 @@
 				5A89E83B782DFCFEA889BD68 /* Resources */,
 				D17B39EB4476C49CB793520F /* Frameworks */,
 				767FA1D4D91AFA5E47D71AB5 /* Copy Helpers */,
+				43E6EC6A5D5F88F6E9A0FDEB /* SwiftLint */,
 			);
 			buildRules = (
 			);
@@ -282,6 +283,28 @@
 		};
 /* End PBXResourcesBuildPhase section */
 
+/* Begin PBXShellScriptBuildPhase section */
+		43E6EC6A5D5F88F6E9A0FDEB /* SwiftLint */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = SwiftLint;
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "SWIFTLINT=$(command -v swiftlint || echo \"${HOMEBREW_PREFIX:-/opt/homebrew}/bin/swiftlint\")\nif [ -x \"$SWIFTLINT\" ]; then\n  # The exit status of SwiftLint is the exit status of this phase, so an error fails the build.\n  exec \"$SWIFTLINT\"\nfi\necho \"warning: SwiftLint not installed or not found.\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		D91524FC9F8743B63D4C9465 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -345,6 +368,7 @@
 				COMBINE_HIDPI_IMAGES = YES;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
 				INFOPLIST_KEY_CFBundleDisplayName = "Aikana Dev";
@@ -369,6 +393,7 @@
 				COMBINE_HIDPI_IMAGES = YES;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
 				INFOPLIST_KEY_LSUIElement = YES;
