@@ -39,8 +39,10 @@ custom_rules:
     severity: error
   suppression_format:
     name: "Suppression format"
-    regex: 'swiftlint:[^\w\n]*disable\b(?!:(?:next|this|previous)(?: (?!(?:all|custom_rules|suppression_format)\b)\w+)+ - [^\n]*\w)'
-    message: "Cover one line, name the rules and give a reason: // swiftlint:disable:next rule_name - reason (or :this, :previous)."
+    # The second part finds every wrong form. One that names all or this rule can hide reports, so the first part also reports it
+    # at the end of the line before. Then the first or the last of several in a row is always reported.
+    regex: '\n(?=[^\n]*swiftlint:[^\w\n]*disable\b(?!:previous)(?:(?! - )[^\n])*\b(?:all|custom_rules|suppression_format)\b)|swiftlint:[^\w\n]*disable\b(?!:(?:next|this|previous)(?: (?!(?:all|custom_rules|suppression_format)\b)\w+)+ - [^\n]*\w)'
+    message: "Cover one line, name the rules and give a reason: // swiftlint:disable:next rule_name - reason (or :this, :previous). It is on this line or the next."
     severity: error
 
 reporter: xcode
