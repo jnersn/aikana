@@ -9,7 +9,7 @@ public struct CommandResult: Sendable, Equatable {
 
     /// The standard output as text. Bytes that are not valid text become replacement characters.
     public var output: String {
-        // swiftlint:disable:next optional_data_string_conversion
+        // swiftlint:disable:next optional_data_string_conversion - a bad byte must not hide the rest
         String(decoding: outputData, as: UTF8.self)
     }
 
@@ -152,7 +152,7 @@ public struct ProcessCommandRunner: CommandRunner {
 
         var text: String {
             // Bytes that are not valid text become replacement characters; the rest stays readable.
-            // swiftlint:disable:next optional_data_string_conversion
+            // swiftlint:disable:next optional_data_string_conversion - a bad byte must not hide the rest
             String(decoding: data, as: UTF8.self)
         }
     }

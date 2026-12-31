@@ -25,7 +25,7 @@ public enum LogTail {
             }
         }
         // Bytes that are not valid text become replacement characters, as when a check reads the log.
-        // swiftlint:disable:next optional_data_string_conversion
+        // swiftlint:disable:next optional_data_string_conversion - one bad byte must not hide the log
         return String(decoding: data, as: UTF8.self)
     }
 }
