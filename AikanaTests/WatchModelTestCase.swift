@@ -107,7 +107,6 @@ class WatchModelTestCase: XCTestCase {
     func config() -> Config {
         // The jobs shown come from the reports; the config only says which machines there are.
         let text = "{ version: 1, jobs: [ { id: 'x', source: { launchd: 'com.example.x' } } ] }"
-        // swiftlint:disable:next force_unwrapping
         return (try? ConfigLoader.load(Data(text.utf8)))!
     }
 

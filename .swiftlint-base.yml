@@ -1,0 +1,39 @@
+# Shared SwiftLint baseline: the same file in every repository. Do not edit this copy.
+# Paths and rules of this repository go in .swiftlint.yml, which names this file as its parent_config.
+excluded:
+  - "**/.build"
+
+opt_in_rules:
+  - empty_count
+  - explicit_init
+  - first_where
+  - force_unwrapping
+  - joined_default_parameter
+  - prefer_self_in_static_references
+  - redundant_nil_coalescing
+  - sorted_imports
+
+disabled_rules:
+  - identifier_name
+  - line_length
+  - todo
+  - trailing_whitespace
+
+# A warning by default, which does not fail a build. force_cast and force_try are errors by default.
+force_unwrapping: error
+
+custom_rules:
+  no_literal_defaults_key:
+    name: "Literal defaults key"
+    regex: '@(?:AppStorage|SceneStorage)\(\s*(?=#*")'
+    excluded_match_kinds:
+      - comment
+      - comment.mark
+      - comment.url
+      - doccomment
+      - doccomment.field
+      - string
+    message: "Name the key: a static let on the type that owns it, or in a shared list of keys when several types use it."
+    severity: error
+
+reporter: xcode
