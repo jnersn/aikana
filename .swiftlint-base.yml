@@ -26,6 +26,12 @@ custom_rules:
   no_literal_defaults_key:
     name: "Literal defaults key"
     regex: '@(?:AppStorage|SceneStorage)\(\s*#*"'
+    excluded_match_kinds:
+      - comment
+      - comment.mark
+      - comment.url
+      - doccomment
+      - doccomment.field
     message: "Name the key: a static let on the type that owns it, or in a shared list of keys when several types use it."
     severity: error
 
